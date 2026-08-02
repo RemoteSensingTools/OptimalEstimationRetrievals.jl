@@ -223,8 +223,172 @@ function _strategy_lambda(strategy::GaussNewton, ::Type{T}) where {T}
     return zero(T)
 end
 
+function _strategy_lambda(
+    strategy::SafeguardedGaussNewton,
+    ::Type{T},
+) where {T}
+    zero(T) < T(strategy.step_reduction) < one(T) || throw(ArgumentError(
+        "step reduction must lie strictly between zero and one",
+    ))
+    strategy.max_backtracks >= 0 || throw(ArgumentError(
+        "maximum backtracks must be non-negative",
+    ))
+    strategy.cost_tolerance >= 0 || throw(ArgumentError(
+        "cost tolerance must be non-negative",
+    ))
+    return zero(T)
+end
+
 function _strategy_lambda(strategy::LevenbergMarquardt, ::Type{T}) where {T}
     return T(strategy.λ_init)
+end
+
+function _prepare_separable_proposal!(
+    ::GaussNewton,
+    workspace,
+    _p,
+    _q,
+    _λ,
+)
+    return workspace.proposed_state
+end
+
+function _prepare_separable_proposal!(
+    ::SafeguardedGaussNewton,
+    workspace,
+    _p,
+    _q,
+    _λ,
+)
+    return workspace.proposed_state
+end
+
+function _prepare_separable_proposal!(
+    ::LevenbergMarquardt,
+    workspace,
+    _p,
+    _q,
+    λ,
+)
+    relaxation = inv(one(λ) + λ)
+    @. workspace.proposed_state = workspace.state +
+        relaxation * (workspace.proposed_state - workspace.state)
+    return workspace.proposed_state
+end
+
+function _evaluate_separable_candidate!(workspace, prob, p, q)
+    @views @. workspace.proposed_state[(p + 1):(p + q)] = clamp(
+        workspace.proposed_state[(p + 1):(p + q)],
+        prob.lower,
+        prob.upper,
+    )
+    coefficients = _solve_linear_state!(
+        workspace,
+        prob,
+        view(workspace.proposed_state, (p + 1):(p + q)),
+    )
+    copyto!(view(workspace.proposed_state, 1:p), coefficients)
+    return _separable_cost(workspace, prob, workspace.proposed_state)
+end
+
+function _select_separable_step!(
+    ::GaussNewton,
+    workspace,
+    prob,
+    p,
+    q,
+    _current_cost,
+)
+    proposed_cost = _evaluate_separable_candidate!(workspace, prob, p, q)
+    return true, proposed_cost
+end
+
+
+function _select_separable_step!(
+    ::LevenbergMarquardt,
+    workspace,
+    prob,
+    p,
+    q,
+    current_cost,
+)
+    proposed_cost = _evaluate_separable_candidate!(workspace, prob, p, q)
+    return proposed_cost <= current_cost, proposed_cost
+end
+
+
+function _select_separable_step!(
+    strategy::SafeguardedGaussNewton,
+    workspace,
+    prob,
+    p,
+    q,
+    current_cost,
+)
+    T = eltype(workspace.state)
+    copyto!(workspace.state_metric_scratch, workspace.proposed_state)
+    proposed_cost = T(Inf)
+    acceptable_cost = current_cost + T(strategy.cost_tolerance) *
+        max(abs(current_cost), one(T))
+    for backtrack in 0:strategy.max_backtracks
+        if backtrack > 0
+            step = T(strategy.step_reduction)^backtrack
+            @. workspace.proposed_state = workspace.state + step *
+                (workspace.state_metric_scratch - workspace.state)
+        end
+        proposed_cost = _evaluate_separable_candidate!(
+            workspace,
+            prob,
+            p,
+            q,
+        )
+        proposed_cost <= acceptable_cost && return true, proposed_cost
+    end
+    return false, proposed_cost
+end
+
+_accepted_lambda(::GaussNewton, λ) = λ
+_accepted_lambda(::SafeguardedGaussNewton, λ) = λ
+_accepted_lambda(strategy::LevenbergMarquardt, λ) =
+    λ * typeof(λ)(strategy.λ_down)
+
+_rejected_lambda(::GaussNewton, λ) = (λ, true)
+_rejected_lambda(::SafeguardedGaussNewton, λ) = (λ, true)
+function _rejected_lambda(strategy::LevenbergMarquardt, λ)
+    updated = λ * typeof(λ)(strategy.λ_up)
+    return updated, updated > typeof(λ)(1e12)
+end
+
+_rejected_step_converged(
+    ::GaussNewton,
+    _workspace,
+    _solution,
+    _tolerance,
+    _state_count,
+) = false
+
+_rejected_step_converged(
+    ::LevenbergMarquardt,
+    _workspace,
+    _solution,
+    _tolerance,
+    _state_count,
+) = false
+
+function _rejected_step_converged(
+    ::SafeguardedGaussNewton,
+    workspace,
+    solution,
+    tolerance,
+    state_count,
+)
+    @. workspace.state_step = workspace.proposed_state - workspace.state
+    d2 = rodgers_d2!(
+        workspace.state_metric_scratch,
+        workspace.state_step,
+        solution.Ŝ,
+    )
+    return d2 < tolerance * state_count
 end
 
 function solve!(
@@ -266,29 +430,20 @@ function solve!(
             workspace.joint_inner,
         )
         copyto!(workspace.proposed_state, solution.x̂)
-        if strategy isa LevenbergMarquardt
-            relaxation = inv(one(T) + λ)
-            @. workspace.proposed_state = workspace.state +
-                relaxation * (workspace.proposed_state - workspace.state)
-        end
-        @views @. workspace.proposed_state[(p + 1):(p + q)] = clamp(
-            workspace.proposed_state[(p + 1):(p + q)],
-            prob.lower,
-            prob.upper,
-        )
-        proposed_coefficients = _solve_linear_state!(
+        _prepare_separable_proposal!(strategy, workspace, p, q, λ)
+        accepted, proposed_cost = _select_separable_step!(
+            strategy,
             workspace,
             prob,
-            view(workspace.proposed_state, (p + 1):(p + q)),
+            p,
+            q,
+            current_cost,
         )
-        copyto!(view(workspace.proposed_state, 1:p), proposed_coefficients)
-        proposed_cost = _separable_cost(workspace, prob, workspace.proposed_state)
-        accepted = strategy isa GaussNewton || proposed_cost <= current_cost
         if accepted
             copyto!(workspace.previous_state, workspace.state)
             copyto!(workspace.state, workspace.proposed_state)
             current_cost = proposed_cost
-            strategy isa LevenbergMarquardt && (λ *= T(strategy.λ_down))
+            λ = _accepted_lambda(strategy, λ)
             @. workspace.state_step = workspace.state - workspace.previous_state
             d2 = rodgers_d2!(
                 workspace.state_metric_scratch,
@@ -302,8 +457,16 @@ function solve!(
                 break
             end
         else
-            λ *= T(strategy.λ_up)
-            λ > T(1e12) && break
+            converged = _rejected_step_converged(
+                strategy,
+                workspace,
+                solution,
+                tolerance,
+                p + q,
+            )
+            λ, stop = _rejected_lambda(strategy, λ)
+            iterations = iteration
+            (converged || stop) && break
         end
     end
 

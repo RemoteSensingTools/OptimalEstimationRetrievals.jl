@@ -49,7 +49,7 @@ sol  = solve(prob, LevenbergMarquardt())
 | `LinearProblem`          | Plain LSQ, `TikhonovL2`, `TikhonovSmoothness`, `NNLS`, `BoxConstrained`, `L1Regularized` |
 | `BayesianLinearProblem`  | `RodgersQR`, `RodgersNormal`             |
 | `NonlinearProblem`       | `GaussNewton`, `LevenbergMarquardt`      |
-| `SeparableNonlinearProblem` | `GaussNewton`, `LevenbergMarquardt`   |
+| `SeparableNonlinearProblem` | `GaussNewton`, `SafeguardedGaussNewton`, `LevenbergMarquardt` |
 
 See [Algorithms](algorithms.md) for details on each.
 

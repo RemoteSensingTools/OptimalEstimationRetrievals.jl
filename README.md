@@ -7,7 +7,8 @@ pick an algorithm, call `solve`.
   bounded, L1 / LASSO.
 - **Bayesian linear (Rodgers)**: QR-stable and normal-equation forms with full
   posterior diagnostics (averaging kernel, gain matrix, DOFs, Shannon info).
-- **Nonlinear**: Gauss–Newton and Levenberg–Marquardt iteration around
+- **Nonlinear**: Gauss–Newton, safeguarded Gauss–Newton, and
+  Levenberg–Marquardt iteration around
   user-supplied or AD-computed Jacobians, with an initial guess independent of
   the prior mean and optional state bounds.
 - **Separable retrievals**: exact linear coefficient solve nested inside a

@@ -61,7 +61,7 @@ export AbstractRegParamSelector,
 
 # Nonlinear iteration strategies
 export AbstractNonlinearStrategy,
-       GaussNewton, LevenbergMarquardt
+       GaussNewton, SafeguardedGaussNewton, LevenbergMarquardt
 
 # Jacobian strategies
 export AbstractJacobianMethod,

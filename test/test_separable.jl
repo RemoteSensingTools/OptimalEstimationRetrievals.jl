@@ -75,6 +75,19 @@ using OptimalEstimation, LinearAlgebra, Random, Test
     @test finite_difference.converged
     @test finite_difference.x̂ ≈ analytic.x̂ atol=3e-3
 
+    safeguarded = solve(
+        analytic_problem,
+        SafeguardedGaussNewton(max_iter=40, tol=1e-4),
+    )
+    @test safeguarded.converged
+    @test safeguarded.x̂ ≈ analytic.x̂ atol=3e-3
+    @test safeguarded.χ² ≈ analytic.χ² rtol=2e-3
+
+    @test_throws ArgumentError solve(
+        analytic_problem,
+        SafeguardedGaussNewton(step_reduction=1.0),
+    )
+
     workspace = allocate_workspace(
         analytic_problem,
         LevenbergMarquardt(max_iter=40, tol=1e-4),

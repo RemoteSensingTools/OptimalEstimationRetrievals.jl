@@ -161,8 +161,8 @@ L1Regularized(α::Real; kwargs...) = L1Regularized(; α=float(α), kwargs...)
 """
     AbstractNonlinearStrategy
 
-Iteration strategies for [`NonlinearProblem`](@ref). See [`GaussNewton`](@ref)
-and [`LevenbergMarquardt`](@ref).
+Iteration strategies for nonlinear inverse problems. See [`GaussNewton`](@ref),
+[`SafeguardedGaussNewton`](@ref), and [`LevenbergMarquardt`](@ref).
 """
 abstract type AbstractNonlinearStrategy end
 
@@ -175,6 +175,26 @@ criterion (`tol` is the threshold relative to the state dimension).
 Base.@kwdef struct GaussNewton <: AbstractNonlinearStrategy
     max_iter::Int = 20
     tol::Float64 = 1.0e-2
+end
+
+"""
+    SafeguardedGaussNewton(; max_iter=20, tol=1e-2,
+                            step_reduction=0.5, max_backtracks=8,
+                            cost_tolerance=1e-6)
+
+Gauss–Newton iteration with monotone backtracking for separable nonlinear
+problems. The full Gauss–Newton step is tried first. If it raises the total
+MAP cost, the step is shortened geometrically until the cost falls or
+`max_backtracks` is exhausted. Warm, nearly linear retrievals therefore pay
+no damping penalty, while difficult soundings cannot accept a divergent
+full step.
+"""
+Base.@kwdef struct SafeguardedGaussNewton <: AbstractNonlinearStrategy
+    max_iter::Int = 20
+    tol::Float64 = 1.0e-2
+    step_reduction::Float64 = 0.5
+    max_backtracks::Int = 8
+    cost_tolerance::Float64 = 1.0e-6
 end
 
 """

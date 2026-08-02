@@ -26,6 +26,7 @@ prepare_fixed_gain
 ```@docs
 NonlinearProblem
 GaussNewton
+SafeguardedGaussNewton
 LevenbergMarquardt
 SeparableNonlinearProblem
 ```
