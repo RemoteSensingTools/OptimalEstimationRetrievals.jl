@@ -6,7 +6,14 @@
 solve
 solve!
 allocate_workspace
+set_initial_guess!
 InverseSolution
+AbstractInverseProblem
+AbstractSolverAlgorithm
+OptimalEstimation.AbstractWorkspace
+AbstractNonlinearStrategy
+AbstractJacobianMethod
+AbstractRegParamSelector
 ```
 
 ## Diagnostics helpers
@@ -15,6 +22,7 @@ InverseSolution
 averaging_kernel
 gain_matrix
 degrees_of_freedom
+measurement_degrees_of_freedom
 information_content
 posterior_std
 ```

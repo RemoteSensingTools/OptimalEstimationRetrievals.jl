@@ -49,5 +49,45 @@ include("test_utils.jl")
         @test all(>(0), eigvals(Symmetric(Matrix(sol.Ŝ))))
         @test degrees_of_freedom(sol) > 0
         @test sol.χ² > 0
+
+        # Diagnostics must describe the accepted final linearization, not the
+        # previous nonlinear iterate.
+        Jfinal = zeros(length(t), length(xₐ))
+        expdecay_jac!(Jfinal, sol.x̂, t)
+        Ffinal = similar(y)
+        F(Ffinal, sol.x̂)
+        y_effective = y - Ffinal + Jfinal * sol.x̂
+        reference = solve(
+            BayesianLinearProblem(Jfinal, y_effective, xₐ, Sₐ, Sₑ),
+            RodgersQR(),
+        )
+        @test sol.A ≈ reference.A rtol=1e-10
+        @test sol.G ≈ reference.G rtol=1e-10
+        @test sol.Ŝ ≈ reference.Ŝ rtol=1e-10
+    end
+
+    @testset "Initial guess is independent of prior and respects bounds" begin
+        jac = AnalyticJacobian((J, x) -> expdecay_jac!(J, x, t))
+        prob = NonlinearProblem(
+            F, y, [0.7, 1.2], Sₐ, Sₑ;
+            jacobian=jac,
+            initial=[1.8, 0.45],
+            lower=[0.0, 0.1],
+            upper=[3.0, 0.8],
+        )
+        sol = solve(prob, LevenbergMarquardt(; max_iter=100, tol=1e-3))
+        @test sol.converged
+        @test all((prob.lower .<= sol.x̂) .& (sol.x̂ .<= prob.upper))
+        @test sol.x̂ ≈ xtrue atol=0.1
+        original_prior = copy(prob.xₐ)
+        warm_start = [1.9, 0.5]
+        set_initial_guess!(prob, warm_start)
+        @test @allocated(set_initial_guess!(prob, warm_start)) == 0
+        @test prob.x₀ == [1.9, 0.5]
+        @test prob.xₐ == original_prior
+        @test_throws ArgumentError set_initial_guess!(prob, [9.0, 0.5])
+        @test_throws ArgumentError NonlinearProblem(
+            F, y, xₐ, Sₐ, Sₑ; initial=[10.0, 0.5], upper=[3.0, 1.0],
+        )
     end
 end

@@ -17,6 +17,8 @@ L1Regularized
 BayesianLinearProblem
 RodgersQR
 RodgersNormal
+FixedGainPlan
+prepare_fixed_gain
 ```
 
 ## Nonlinear solvers (`NonlinearProblem`)
@@ -25,6 +27,7 @@ RodgersNormal
 NonlinearProblem
 GaussNewton
 LevenbergMarquardt
+SeparableNonlinearProblem
 ```
 
 ## Jacobian strategies

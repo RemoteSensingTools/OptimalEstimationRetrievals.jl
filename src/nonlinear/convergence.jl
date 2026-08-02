@@ -14,3 +14,9 @@ function rodgers_d2(δx::AbstractVector, Ŝ::AbstractMatrix)
     Ŝinv_δx = Symmetric(Matrix(Ŝ)) \ Vector(δx)
     return dot(δx, Ŝinv_δx)
 end
+
+function rodgers_d2!(scratch::AbstractVector, δx::AbstractVector, Ŝ::AbstractMatrix)
+    copyto!(scratch, δx)
+    ldiv!(cholesky(Symmetric(Ŝ)), scratch)
+    return dot(δx, scratch)
+end

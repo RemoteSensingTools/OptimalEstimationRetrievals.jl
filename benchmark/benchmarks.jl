@@ -24,6 +24,15 @@ function setup_bayesian(n, m)
     return BayesianLinearProblem(K, y, xₐ, Sₐ, Sₑ)
 end
 
+# ---------- Fixed gain (OCO/SIF-sized hot path) ----------
+SUITE["FixedGain"] = BenchmarkGroup()
+let prob = setup_bayesian(100, 10)
+    plan = prepare_fixed_gain(prob)
+    sol = InverseSolution(prob)
+    SUITE["FixedGain"]["100x10"] =
+        @benchmarkable solve!($sol, $plan, $(prob.y))
+end
+
 # ---------- Rodgers QR ----------
 SUITE["RodgersQR"] = BenchmarkGroup()
 for (n, m) in SIZES

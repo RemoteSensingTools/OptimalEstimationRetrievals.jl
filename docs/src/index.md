@@ -7,7 +7,7 @@ dispatch. Choose a problem type, an algorithm, and call `solve`.
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/cfranken/OptimalEstimation.jl")
+Pkg.add(url="https://github.com/RemoteSensingTools/OptimalEstimation.jl")
 ```
 
 ## Quick start — linear Bayesian retrieval
@@ -30,13 +30,15 @@ sol.x̂                       # state estimate
 sol.Ŝ                       # posterior covariance
 degrees_of_freedom(sol)    # tr(A)
 information_content(sol)   # Shannon info in bits
+measurement_degrees_of_freedom(sol) # n - tr(A)
 ```
 
 ## Quick start — nonlinear retrieval
 
 ```julia
 F!(out, x) = (@. out = x[1] * exp(-x[2] * t); out)
-prob = NonlinearProblem(F!, y, xₐ, Sₐ, Sₑ; jacobian=FiniteDiffJacobian())
+prob = NonlinearProblem(F!, y, xₐ, Sₐ, Sₑ;
+    jacobian=FiniteDiffJacobian(), initial=x₀, lower=lo, upper=hi)
 sol  = solve(prob, LevenbergMarquardt())
 ```
 
@@ -47,6 +49,7 @@ sol  = solve(prob, LevenbergMarquardt())
 | `LinearProblem`          | Plain LSQ, `TikhonovL2`, `TikhonovSmoothness`, `NNLS`, `BoxConstrained`, `L1Regularized` |
 | `BayesianLinearProblem`  | `RodgersQR`, `RodgersNormal`             |
 | `NonlinearProblem`       | `GaussNewton`, `LevenbergMarquardt`      |
+| `SeparableNonlinearProblem` | `GaussNewton`, `LevenbergMarquardt`   |
 
 See [Algorithms](algorithms.md) for details on each.
 
@@ -60,5 +63,15 @@ sol = InverseSolution(prob)
 for k in 1:1000
     # mutate prob.y in place from new measurements …
     solve!(sol, prob, RodgersQR(), ws)
+end
+```
+
+When the system matrix and covariances are fixed, prepare a gain once:
+
+```julia
+plan = prepare_fixed_gain(prob)
+sol = InverseSolution(prob)
+for y in measurements
+    solve!(sol, plan, y)
 end
 ```

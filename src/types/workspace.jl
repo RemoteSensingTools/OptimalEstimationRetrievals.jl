@@ -52,8 +52,11 @@ function WhiteningFactor(S::AbstractMatrix{T}) where {T<:Real}
     WhiteningFactor{T,LowerTriangular{T,Matrix{T}}}(LowerTriangular(Matrix(L)))
 end
 
-WhiteningFactor(S::UniformScaling{T}, n::Integer) where {T<:Real} =
+WhiteningFactor(S::UniformScaling, n::Integer, ::Type{T}) where {T<:Real} =
     WhiteningFactor(Diagonal(fill(T(S.λ), n)))
+
+WhiteningFactor(S::UniformScaling, n::Integer) =
+    WhiteningFactor(S, n, Float64)
 
 struct RodgersQRWorkspace{T,FE,FA} <: AbstractWorkspace
     lhs::Matrix{T}
@@ -74,8 +77,8 @@ end
 
 function allocate_workspace(prob::BayesianLinearProblem{T}, ::RodgersQR) where {T}
     n, m = size(prob.K)
-    fe = _whitening_for(prob.Sₑ, n)
-    fa = _whitening_for(prob.Sₐ, m)
+    fe = _whitening_for(prob.Sₑ, n, T)
+    fa = _whitening_for(prob.Sₐ, m, T)
     RodgersQRWorkspace{T,typeof(fe.rep),typeof(fa.rep)}(
         Matrix{T}(undef, n + m, m), Vector{T}(undef, n + m),
         fe, fa,
@@ -89,6 +92,9 @@ end
 
 _whitening_for(S, n) = WhiteningFactor(S)
 _whitening_for(S::UniformScaling, n) = WhiteningFactor(S, n)
+_whitening_for(S, n, ::Type{T}) where {T} = WhiteningFactor(S)
+_whitening_for(S::UniformScaling, n, ::Type{T}) where {T} =
+    WhiteningFactor(S, n, T)
 
 struct RodgersNormalWorkspace{T} <: AbstractWorkspace
     SeInvK::Matrix{T}
@@ -111,16 +117,19 @@ function allocate_workspace(prob::BayesianLinearProblem{T}, ::RodgersNormal) whe
     RodgersNormalWorkspace{T}(
         Matrix{T}(undef, n, m), Matrix{T}(undef, m, n),
         Matrix{T}(undef, m, m), Matrix{T}(undef, m, m),
-        _materialize_inv(prob.Sₐ, m),
+        _materialize_inv(prob.Sₐ, m, T),
         Matrix{T}(undef, m, m), Matrix{T}(undef, m, m), Matrix{T}(undef, m, n),
         Vector{T}(undef, m), Vector{T}(undef, n),
         Vector{T}(undef, n), Vector{T}(undef, m), Vector{T}(undef, n),
     )
 end
 
-_materialize_inv(S::Diagonal{T}, m) where {T} = Matrix{T}(Diagonal(inv.(S.diag)))
-_materialize_inv(S::AbstractMatrix{T}, m) where {T} = Matrix{T}(inv(Symmetric(Matrix(S))))
-_materialize_inv(S::UniformScaling, m) = Matrix{Float64}(I, m, m) ./ S.λ
+_materialize_inv(S::Diagonal{T}, m, ::Type{T}) where {T} =
+    Matrix{T}(Diagonal(inv.(S.diag)))
+_materialize_inv(S::AbstractMatrix, m, ::Type{T}) where {T} =
+    Matrix{T}(inv(Symmetric(Matrix{T}(S))))
+_materialize_inv(S::UniformScaling, m, ::Type{T}) where {T} =
+    Matrix{T}(I, m, m) ./ T(S.λ)
 
 # ---------- Tikhonov L2 ----------
 
@@ -150,6 +159,35 @@ struct NonlinearWorkspace{T,W<:AbstractWorkspace} <: AbstractWorkspace
     δy::Vector{T}
     x_iter::Vector{T}
     x_prev::Vector{T}
+    state_step::Vector{T}
+    state_metric_scratch::Vector{T}
     jac_scratch::Vector{T}
     Fx_pert::Vector{T}
+end
+
+struct SeparableWorkspace{
+    T,
+    LW<:AbstractWorkspace,
+    JW<:AbstractWorkspace,
+    JC,
+} <:
+       AbstractWorkspace
+    linear_inner::LW
+    joint_inner::JW
+    linear_solution::InverseSolution{T}
+    design::Matrix{T}
+    perturbed_design::Matrix{T}
+    nonlinear_jacobian::Matrix{T}
+    joint_jacobian::Matrix{T}
+    model::Vector{T}
+    perturbed_model::Vector{T}
+    effective_measurement::Vector{T}
+    joint_prior::Vector{T}
+    joint_covariance::JC
+    state::Vector{T}
+    previous_state::Vector{T}
+    proposed_state::Vector{T}
+    state_step::Vector{T}
+    state_metric_scratch::Vector{T}
+    nonlinear_scratch::Vector{T}
 end

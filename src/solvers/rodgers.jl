@@ -12,7 +12,13 @@ Solve the linear Bayesian inverse problem `prob` with algorithm `alg`. Allocates
 a workspace internally — for repeated solves with the same problem shape, prefer
 [`solve!`](@ref) with a workspace from [`allocate_workspace`](@ref).
 """
-function solve(prob::BayesianLinearProblem, alg::AbstractSolverAlgorithm=RodgersQR())
+function solve(prob::BayesianLinearProblem, alg::RodgersQR=RodgersQR())
+    ws = allocate_workspace(prob, alg)
+    sol = InverseSolution(prob)
+    solve!(sol, prob, alg, ws)
+end
+
+function solve(prob::BayesianLinearProblem, alg::RodgersNormal)
     ws = allocate_workspace(prob, alg)
     sol = InverseSolution(prob)
     solve!(sol, prob, alg, ws)
@@ -69,8 +75,8 @@ end
 # RodgersNormal
 # ---------------------------------------------------------------------------
 
-function solve!(sol::InverseSolution, prob::BayesianLinearProblem,
-                 ::RodgersNormal, ws::RodgersNormalWorkspace)
+function solve!(sol::InverseSolution{T}, prob::BayesianLinearProblem,
+                 ::RodgersNormal, ws::RodgersNormalWorkspace) where {T}
     K, y, xₐ, Sₐ, Sₑ = prob.K, prob.y, prob.xₐ, prob.Sₐ, prob.Sₑ
     n, m = size(K)
 
@@ -79,7 +85,7 @@ function solve!(sol::InverseSolution, prob::BayesianLinearProblem,
     @. ws.δy = y - ws.δy
 
     # ----- Sₑ⁻¹ K and Kᵀ Sₑ⁻¹ -----
-    _apply_Se_inv!(ws.SeInvK, _whitening_for(Sₑ, n), K)
+    _apply_Se_inv!(ws.SeInvK, _whitening_for(Sₑ, n, T), K)
     transpose!(ws.KtSeInv, ws.SeInvK)
 
     # ----- KᵀSₑ⁻¹K and (KᵀSₑ⁻¹K + Sₐ⁻¹) -----
@@ -108,7 +114,7 @@ function solve!(sol::InverseSolution, prob::BayesianLinearProblem,
     mul!(ws.Kx, K, sol.x̂)
     @. sol.r = ws.Kx - y
 
-    _commit!(sol, ws.Ŝ, ws.A, ws.G, K, _whitening_for(Sₑ, n), n, m)
+    _commit!(sol, ws.Ŝ, ws.A, ws.G, K, _whitening_for(Sₑ, n, T), n, m)
     return sol
 end
 
@@ -122,14 +128,19 @@ function _commit!(sol::InverseSolution{T}, Ŝ_buf, A_buf, G_buf, K, fe, n, m) wh
     copyto!(sol.G, G_buf)
     sol.dof = tr(A_buf)
     sol.info_content = _shannon_info(A_buf)
-    sol.χ² = _reduced_chi2_white(sol.r, fe, n, m)
+    sol.χ² = _reduced_chi2_white(sol.r, fe, n, sol.dof)
     sol.iterations = 1
     sol.converged = true
     return sol
 end
 
-# Compute (n - m)⁻¹ rᵀ Sₑ⁻¹ r using cached whitening factor — no factorization.
-function _reduced_chi2_white(r::AbstractVector{T}, fe::WhiteningFactor, n, m) where {T}
+# Compute (n - tr(A))⁻¹ rᵀ Sₑ⁻¹ r using cached whitening — no factorization.
+function _reduced_chi2_white(
+    r::AbstractVector{T},
+    fe::WhiteningFactor,
+    n,
+    effective_parameters,
+) where {T}
     s = zero(T)
     if fe.rep isa AbstractVector            # Diagonal Sₑ
         @inbounds @simd for i in eachindex(r)
@@ -142,7 +153,7 @@ function _reduced_chi2_white(r::AbstractVector{T}, fe::WhiteningFactor, n, m) wh
         ldiv!(fe.rep, tmp)
         s = dot(tmp, tmp)
     end
-    return s / max(n - m, 1)
+    return s / max(n - effective_parameters, one(T))
 end
 
 # ---------------------------------------------------------------------------

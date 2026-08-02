@@ -11,7 +11,7 @@ Fields:
 - `A`             : averaging-kernel matrix `∂x̂/∂x_true`
 - `G`             : gain matrix `∂x̂/∂y`
 - `r`             : measurement residual `K x̂ - y` (linear) or `F(x̂) - y` (nonlinear)
-- `χ²`            : reduced chi-square `rᵀ Sₑ⁻¹ r / (n - m)`
+- `χ²`            : reduced chi-square `rᵀ Sₑ⁻¹ r / (n - tr(A))`
 - `dof`           : degrees of freedom for signal, `tr(A)`
 - `info_content`  : Shannon information content `-½ log₂ det(I - A)`
 - `iterations`    : iterations consumed (1 for linear)

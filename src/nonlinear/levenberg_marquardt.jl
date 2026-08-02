@@ -1,20 +1,25 @@
 # ---------------------------------------------------------------------------
 # Levenberg–Marquardt iteration. At each outer iteration we form the
 # linearized problem and propose a step with a Marquardt damping λ. The damping
-# is applied as `Sₐ_eff⁻¹ = Sₐ⁻¹ + λI`, i.e. the prior is *tightened* when λ
-# is large (short, conservative step) and relaxed when λ is small (close to GN).
+# adds `λ‖x - xᵢ‖²` to the local MAP objective. This is represented by an
+# effective covariance and mean, preserving the scientific prior while making
+# large λ produce a short step about the current iterate.
 # ---------------------------------------------------------------------------
 
 function solve!(sol::InverseSolution{T}, prob::NonlinearProblem,
                  strat::LevenbergMarquardt, ws::NonlinearWorkspace) where {T}
     xₐ, y, Sₐ, Sₑ = prob.xₐ, prob.y, prob.Sₐ, prob.Sₑ
-    n = length(y); m = length(xₐ)
-    copyto!(ws.x_iter, xₐ)
+    m = length(xₐ)
+    copyto!(ws.x_iter, prob.x₀)
     empty!(sol.convergence_history)
     converged = false
     iters_used = strat.max_iter
     λ = strat.λ_init
-    prev_χ² = Inf
+    prob.F(ws.Fx, ws.x_iter)
+    @. ws.Fx_pert = ws.Fx - y
+    @. ws.state_step = ws.x_iter - xₐ
+    previous_cost = _quadratic_cost(ws.Fx_pert, Sₑ) +
+        _quadratic_cost(ws.state_step, Sₐ)
 
     for it in 1:strat.max_iter
         prob.F(ws.Fx, ws.x_iter)
@@ -23,24 +28,47 @@ function solve!(sol::InverseSolution{T}, prob::NonlinearProblem,
         @. ws.δy = y - ws.Fx
         mul!(ws.δy, ws.J, ws.x_iter, one(T), one(T))
 
-        # Damp Sₐ → Sₐ_eff such that Sₐ_eff⁻¹ = Sₐ⁻¹ + λ I.
+        # Combine the scientific prior with a local LM pseudo-prior centered
+        # on xᵢ: S_eff⁻¹ = Sₐ⁻¹ + λI.
         Sₐ_eff = _damp_prior(Sₐ, λ, m)
-        # New inner workspace because Sₐ_eff changes shape/values across iters
-        sub = BayesianLinearProblem(ws.J, ws.δy, xₐ, Sₐ_eff, Sₑ)
-        inner = allocate_workspace(sub, RodgersQR())
-        solve!(sol, sub, RodgersQR(), inner)
+        _damped_prior_mean!(
+            ws.state_metric_scratch,
+            ws.jac_scratch,
+            Sₐ_eff,
+            Sₐ,
+            xₐ,
+            ws.x_iter,
+            λ,
+        )
+        sub = BayesianLinearProblem(
+            ws.J,
+            ws.δy,
+            ws.state_metric_scratch,
+            Sₐ_eff,
+            Sₑ,
+        )
+        _update_whitening!(ws.inner.fa, Sₐ_eff)
+        solve!(sol, sub, RodgersQR(), ws.inner)
 
         # Trial step
         copyto!(ws.x_prev, ws.x_iter)
         copyto!(ws.x_iter, sol.x̂)
+        @. ws.x_iter = clamp(ws.x_iter, prob.lower, prob.upper)
         prob.F(ws.Fx, ws.x_iter)
-        χ²_new = _reduced_chi2(ws.Fx .- y, Sₑ, n, m)
+        @. ws.Fx_pert = ws.Fx - y
+        @. ws.state_step = ws.x_iter - xₐ
+        trial_cost = _quadratic_cost(ws.Fx_pert, Sₑ) +
+            _quadratic_cost(ws.state_step, Sₐ)
 
-        if χ²_new ≤ prev_χ² + 1.0e-12 * abs(prev_χ²)
+        if trial_cost ≤ previous_cost + 1.0e-12 * abs(previous_cost)
             λ *= strat.λ_down
-            prev_χ² = χ²_new
-            δx = ws.x_iter .- ws.x_prev
-            d2 = rodgers_d2(δx, sol.Ŝ)
+            previous_cost = trial_cost
+            @. ws.state_step = ws.x_iter - ws.x_prev
+            d2 = rodgers_d2!(
+                ws.state_metric_scratch,
+                ws.state_step,
+                sol.Ŝ,
+            )
             push!(sol.convergence_history, d2)
             if d2 < strat.tol * m
                 converged = true
@@ -57,12 +85,26 @@ function solve!(sol::InverseSolution{T}, prob::NonlinearProblem,
         end
     end
 
-    prob.F(ws.Fx, ws.x_iter)
-    @. sol.r = ws.Fx - y
-    sol.χ² = _reduced_chi2(sol.r, Sₑ, n, m)
-    sol.converged = converged
-    sol.iterations = iters_used
-    return sol
+    _update_whitening!(ws.inner.fa, Sₐ)
+    return _finalize_nonlinear!(sol, prob, ws, converged, iters_used)
+end
+
+function _update_whitening!(factor::WhiteningFactor{T,Vector{T}}, S::Diagonal) where {T}
+    @. factor.rep = inv(sqrt(S.diag))
+    return factor
+end
+
+function _update_whitening!(
+    factor::WhiteningFactor{T,<:LowerTriangular},
+    S::AbstractMatrix,
+) where {T}
+    factor.rep .= cholesky(Symmetric(Matrix(S))).L
+    return factor
+end
+
+function _update_whitening!(factor::WhiteningFactor, S::UniformScaling)
+    fill!(factor.rep, inv(sqrt(S.λ)))
+    return factor
 end
 
 # ---------- prior damping helpers ----------
@@ -80,6 +122,51 @@ function _damp_prior(Sₐ::AbstractMatrix{T}, λ::Real, m) where {T}
     return inv(Symmetric(Sₐ_inv))
 end
 
-function _damp_prior(Sₐ::UniformScaling, λ::Real, m)
-    Diagonal(fill(1.0 / (1.0 / Sₐ.λ + λ), m))
+function _damp_prior(Sₐ::UniformScaling{T}, λ::Real, m) where {T}
+    value = one(T) / (one(T) / Sₐ.λ + T(λ))
+    return Diagonal(fill(value, m))
+end
+
+function _damped_prior_mean!(
+    output,
+    scratch,
+    effective_covariance::Diagonal,
+    covariance::Diagonal,
+    prior,
+    current,
+    λ,
+)
+    @. output = effective_covariance.diag *
+        (prior / covariance.diag + λ * current)
+    return output
+end
+
+function _damped_prior_mean!(
+    output,
+    scratch,
+    effective_covariance::Diagonal,
+    covariance::UniformScaling,
+    prior,
+    current,
+    λ,
+)
+    @. output = effective_covariance.diag *
+        (prior / covariance.λ + λ * current)
+    return output
+end
+
+function _damped_prior_mean!(
+    output,
+    scratch,
+    effective_covariance::AbstractMatrix,
+    covariance::AbstractMatrix,
+    prior,
+    current,
+    λ,
+)
+    copyto!(scratch, prior)
+    ldiv!(cholesky(Symmetric(Matrix(covariance))), scratch)
+    @. scratch += λ * current
+    mul!(output, effective_covariance, scratch)
+    return output
 end

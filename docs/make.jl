@@ -10,7 +10,7 @@ makedocs(;
     authors="cfranken",
     format=Documenter.HTML(;
         prettyurls=get(ENV, "CI", "false") == "true",
-        canonical="https://cfranken.github.io/OptimalEstimation.jl",
+        canonical="https://remotesensingtools.github.io/OptimalEstimation.jl",
     ),
     pages=[
         "Home" => "index.md",
@@ -19,6 +19,7 @@ makedocs(;
         "Examples" => [
             "Linear retrieval"     => "examples/linear_retrieval.md",
             "Nonlinear profile"    => "examples/nonlinear_profile.md",
+            "Separable retrieval"  => "examples/separable_retrieval.md",
             "Sparse retrieval"     => "examples/sparse_retrieval.md",
         ],
         "API reference" => "api.md",
@@ -27,7 +28,7 @@ makedocs(;
 )
 
 deploydocs(;
-    repo="github.com/cfranken/OptimalEstimation.jl",
+    repo="github.com/RemoteSensingTools/OptimalEstimation.jl",
     devbranch="main",
     push_preview=true,
 )

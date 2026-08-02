@@ -32,6 +32,7 @@ include("jacobian/finite_diff.jl")
 
 include("solvers/linear_lsq.jl")
 include("solvers/rodgers.jl")
+include("solvers/fixed_gain.jl")
 include("solvers/tikhonov.jl")
 include("solvers/reg_selection.jl")
 include("solvers/l1.jl")
@@ -39,12 +40,14 @@ include("solvers/l1.jl")
 include("nonlinear/convergence.jl")
 include("nonlinear/gauss_newton.jl")
 include("nonlinear/levenberg_marquardt.jl")
+include("nonlinear/separable.jl")
 
 # Problem types
 export AbstractInverseProblem,
        LinearProblem,
        BayesianLinearProblem,
-       NonlinearProblem
+       NonlinearProblem,
+       SeparableNonlinearProblem
 
 # Solver algorithm types
 export AbstractSolverAlgorithm,
@@ -65,13 +68,16 @@ export AbstractJacobianMethod,
        AnalyticJacobian, FiniteDiffJacobian, ForwardDiffJacobian
 
 # Solution + workspace
-export InverseSolution, allocate_workspace
+export InverseSolution, allocate_workspace, set_initial_guess!
+
+# Repeated fixed-system Bayesian retrievals
+export FixedGainPlan, prepare_fixed_gain
 
 # Core API
 export solve, solve!
 
 # Diagnostics
 export averaging_kernel, gain_matrix, degrees_of_freedom,
-       information_content, posterior_std
+       measurement_degrees_of_freedom, information_content, posterior_std
 
 end # module

@@ -22,6 +22,9 @@ using OptimalEstimation, LinearAlgebra, Random, Test
 
     @testset "tr(A) ≈ dof" begin
         @test isapprox(degrees_of_freedom(sol), tr(sol.A); rtol=1.0e-10)
+        @test measurement_degrees_of_freedom(sol) ≈ n - tr(sol.A)
+        weighted_residual = sum(abs2, sol.r ./ σ_y)
+        @test sol.χ² ≈ weighted_residual / (n - tr(sol.A))
     end
 
     @testset "Ŝ is symmetric positive-definite" begin

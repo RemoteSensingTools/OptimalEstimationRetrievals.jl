@@ -71,7 +71,25 @@ A converged retrieval reports several characteristic quantities:
   components recovered from data (rather than prior).
 - **Shannon information content** `H = -½ log₂ det(Iₘ − A)`: information gain
   (in bits) about `x` from the measurement.
-- **Reduced χ²** `χ²ᵣ = rᵀ Sₑ⁻¹ r / (n − m)`: should be ≈ 1 if `Sₑ` is correct.
+- **Reduced χ²** `χ²ᵣ = rᵀ Sₑ⁻¹ r / (n − tr(A))`: should be ≈ 1 if
+  `Sₑ` is correct. Using `tr(A)` rather than the raw state dimension accounts
+  for partially prior-constrained variables; use
+  [`measurement_degrees_of_freedom`](@ref) to inspect the denominator.
+
+## Separable nonlinear retrievals
+
+Many spectral models can be written as `y = K(θ)c + ε`: SIF, offsets, and
+continuum coefficients are linear (`c`), while wavelength shift, stretch,
+absorber scale factors, or ILS parameters are nonlinear (`θ`).
+[`SeparableNonlinearProblem`](@ref) solves the linear MAP problem exactly for
+every trial `θ`, then iterates only over the small nonlinear state. Its final
+gain, averaging kernel, and posterior covariance come from a joint
+linearization in `[c; θ]` at the accepted solution.
+
+If `K`, `Sₐ`, and `Sₑ` remain fixed across observations, the MAP estimator is
+affine in the measurement. [`prepare_fixed_gain`](@ref) stores that affine
+operator so repeated retrievals require a matrix-vector multiply rather than a
+new least-squares factorization.
 
 References:
 - Rodgers, C.D. (2000), *Inverse Methods for Atmospheric Sounding*.
