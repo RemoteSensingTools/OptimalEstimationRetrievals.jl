@@ -154,21 +154,23 @@ end
 
 function _batch_accept!(b, state, fitted, cost, status, iterations, accepted, delta,
                         candidateθ, linear, candidatefit, candidatecost, outcome,
-                        J, σ, y, priorσ, iteration, tol, safeguard)
+                        J, σ, y, priorσ, iteration, tol, safeguard, cost_tolerance, last_trial)
     @inbounds if status[b] != BatchActive || accepted[b] || outcome[b] != BatchActive
         return
     end
     T = eltype(state)
-    @inbounds if safeguard && candidatecost[b] > cost[b] + 8eps(T)*max(one(T), abs(cost[b]))
-        return
-    end
+    @inbounds accepted_cost = !safeguard || candidatecost[b] <=
+        cost[b] + cost_tolerance * max(one(T), abs(cost[b]))
+    # Match the scalar safeguarded solver: after exhausting the trial steps
+    # a tiny final increment can certify stationarity at the current state.
+    !accepted_cost && !last_trial && return
     p = size(linear,1)
     d2 = zero(T)
     @inbounds for j in axes(state,1)
         v = j <= p ? linear[j,b] : candidateθ[j-p,b]
         delta[j,b] = v - state[j,b]
         d2 += abs2(delta[j,b] / priorσ[j,b])
-        state[j,b] = v
+        accepted_cost && (state[j,b] = v)
     end
     @inbounds for i in axes(J,1)
         if _usable(y[i,b],σ[i,b])
@@ -178,12 +180,12 @@ function _batch_accept!(b, state, fitted, cost, status, iterations, accepted, de
             end
             d2 += abs2(step / σ[i,b])
         end
-        fitted[i,b] = candidatefit[i,b]
+        accepted_cost && (fitted[i,b] = candidatefit[i,b])
     end
     @inbounds begin
-        cost[b] = candidatecost[b]
+        accepted_cost && (cost[b] = candidatecost[b])
         iterations[b] = iteration
-        accepted[b] = true
+        accepted[b] = accepted_cost
         if d2 <= tol * size(state,1)
             status[b] = BatchConverged
         end
@@ -225,8 +227,8 @@ end
 """
     solve_batch(design!, y, noise, linear_prior, linear_sigma, nonlinear_prior,
                 nonlinear_sigma; initial=nonlinear_prior, max_iter=12,
-                tol=1e-5, relstep=cbrt(eps(eltype(y))), max_backtracks=6,
-                ranktol=32eps(eltype(y)), lower=nothing, upper=nothing,
+                tol=1e-5, relstep=cbrt(eps(eltype(y))), max_backtracks=8,
+                cost_tolerance=1e-6, step_reduction=0.5, ranktol=32eps(eltype(y)), lower=nothing, upper=nothing,
                 steps=nothing, strategy=:safeguarded)
 
 Fit independent separable models `y ≈ design(θ)*c` with diagonal Gaussian
@@ -254,7 +256,8 @@ function solve_batch(design!, y::AbstractMatrix{T}, noise::AbstractMatrix{T},
                      linear_prior::AbstractMatrix{T}, linear_sigma::AbstractMatrix{T},
                      nonlinear_prior::AbstractMatrix{T}, nonlinear_sigma::AbstractMatrix{T};
                      initial=nonlinear_prior, max_iter::Int=12, tol=1e-5,
-                     relstep=cbrt(eps(T)), max_backtracks::Int=6, ranktol=32eps(T),
+                     relstep=cbrt(eps(T)), max_backtracks::Int=8, ranktol=32eps(T),
+                     cost_tolerance=1e-6, step_reduction=0.5,
                      lower=nothing, upper=nothing, steps=nothing, strategy=:safeguarded,
                      ) where {T<:AbstractFloat}
     n, batch = size(y)
@@ -272,6 +275,8 @@ function solve_batch(design!, y::AbstractMatrix{T}, noise::AbstractMatrix{T},
     all(isfinite, prior) && all(isfinite, initial) && all(>(zero(T)), priorσ) ||
         throw(ArgumentError("priors/initial states must be finite and prior standard deviations positive"))
 
+    isfinite(cost_tolerance) && cost_tolerance >= 0 || throw(ArgumentError("invalid cost tolerance"))
+    0 < step_reduction < 1 || throw(ArgumentError("invalid backtrack step reduction"))
     safeguard = strategy === :safeguarded
     safeguard || strategy === :gauss_newton || throw(ArgumentError("unknown strategy $strategy"))
     function bounds(input, fallback)
@@ -365,9 +370,10 @@ function solve_batch(design!, y::AbstractMatrix{T}, noise::AbstractMatrix{T},
             project!(D,θplus,candidatefit,candidatecost)
             _batch_each!(_batch_accept!, y, state, fitted, cost, status, iterations,
                          accepted, delta, θplus, linear, candidatefit, candidatecost,
-                         outcome, J, noise, y, priorσ, iteration, T(tol), safeguard)
+                         outcome, J, noise, y, priorσ, iteration, T(tol), safeguard,
+                         T(cost_tolerance), backtrack == max_backtracks)
             all(accepted .| (status .!= BatchActive)) && break
-            step /= 2
+            step *= T(step_reduction)
         end
         @. status = ifelse((status == BatchActive) & !accepted, BatchNoDescent, status)
         copyto!(θ,view(state,p+1:s,:))

@@ -65,6 +65,20 @@ function check_batch(to_backend, ::Type{T}=Float64) where T
                            to_backend(fill(T(Inf),1,batch)), nolin,nolin)
     @test Array(constant.state)[1,1] ≈ sum(y[:,1])/size(y,1) rtol=5sqrt(eps(T))
     @test Array(constant.status)[1] == OptimalEstimation.BatchConverged
+
+    # Deliberately coarse differencing reverses the local cubic slope.
+    # The final uphill proposal is small in posterior units; keep the accepted MAP.
+    function curved!(D, θ)
+        @views D[1,1,:] .= 1
+        @views D[2,1,:] .= vec(θ .- 2 .* θ.^3)
+    end
+    simple = convert_args(reshape(T[1,0.2],2,1), ones(T,2,1), ones(T,1,1),
+                          fill(T(0.01),1,1), zeros(T,1,1), ones(T,1,1))
+    tiny = solve_batch(curved!, simple...; steps=T[1], tol=1, cost_tolerance=0, max_backtracks=0)
+    @test only(Array(tiny.status)) == OptimalEstimation.BatchConverged
+    @test Array(tiny.state)[2,1] == 0
+    uphill = solve_batch(curved!, simple...; steps=T[1], tol=1e-5, cost_tolerance=0, max_backtracks=0)
+    @test only(Array(uphill.status)) == OptimalEstimation.BatchNoDescent
 end
 
 @testset "batch separable MAP" begin
