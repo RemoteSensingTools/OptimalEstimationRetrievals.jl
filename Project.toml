@@ -9,18 +9,21 @@ LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
 
 [weakdeps]
+CUDA = "052768ef-5323-5732-b1bb-66c8b64840ba"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 JuMP = "4076af6c-e467-56ae-b986-b466b2749572"
 NonNegLeastSquares = "b7351bd1-99d9-5c5d-8786-f205a815c4d7"
 OSQP = "ab2f91bb-94b4-55e3-9ba0-7f65df51de79"
 
 [extensions]
+OptimalEstimationCUDAExt = "CUDA"
 OptimalEstimationForwardDiffExt = "ForwardDiff"
 OptimalEstimationJuMPExt = ["JuMP", "OSQP"]
 OptimalEstimationNonNegLeastSquaresExt = "NonNegLeastSquares"
 
 [compat]
 Aqua = "0.8"
+CUDA = "5, 6"
 DocStringExtensions = "0.9"
 ForwardDiff = "0.10, 1"
 JET = "0.9, 0.10, 0.11, 0.12"

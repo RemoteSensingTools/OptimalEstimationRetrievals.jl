@@ -41,6 +41,7 @@ include("nonlinear/convergence.jl")
 include("nonlinear/gauss_newton.jl")
 include("nonlinear/levenberg_marquardt.jl")
 include("nonlinear/separable.jl")
+include("nonlinear/batch.jl")
 
 # Problem types
 export AbstractInverseProblem,
@@ -74,7 +75,7 @@ export InverseSolution, allocate_workspace, set_initial_guess!
 export FixedGainPlan, prepare_fixed_gain
 
 # Core API
-export solve, solve!
+export solve, solve!, solve_batch, BatchFitStatus
 
 # Diagnostics
 export averaging_kernel, gain_matrix, degrees_of_freedom,

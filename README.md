@@ -56,4 +56,26 @@ For a fixed linear retrieval, `plan = prepare_fixed_gain(prob)` performs the
 factorization once; subsequent `solve!(solution, plan, y)` calls only apply the
 stored gain and recompute residual diagnostics.
 
+## Batched separable retrievals
+
+`solve_batch` fits one independent spectrum per column. Supply measurement
+and prior standard deviations. An infinite prior deviation leaves a parameter
+free. The design callback fills a channel × coefficient × sounding array from
+the current nonlinear parameters. With CUDA loaded, pass CUDA arrays and
+implement the callback using GPU operations. Fits, posterior covariance,
+averaging kernels, and per-sounding status remain on the device.
+
+```julia
+fit = solve_batch(design!, radiance, noise, coefficient_mean, coefficient_sigma,
+                  nonlinear_mean, nonlinear_sigma; lower, upper, steps)
+good = fit.status .== OptimalEstimation.BatchConverged
+```
+
+`steps` specifies finite-difference increments in each parameter's own units.
+The solver uses an augmented QR factorization and exact conditional linear
+fits at each nonlinear state. Nonfinite observations and invalid measurement
+uncertainties are masked independently per sounding. Rank failure is reported
+for the individual fit. Run `test/test_batch_cuda.jl` in a GPU-enabled Julia
+environment to check CPU/CUDA results against an analytical posterior.
+
 For full documentation and examples, see [the docs](https://remotesensingtools.github.io/OptimalEstimation.jl).

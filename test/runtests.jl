@@ -10,6 +10,7 @@ using Aqua, JET, Test, OptimalEstimation
     include("test_jacobian.jl")
     include("test_nonlinear.jl")
     include("test_separable.jl")
+    include("test_batch.jl")
     include("test_extensions.jl")
     include("test_allocations.jl")
 end
