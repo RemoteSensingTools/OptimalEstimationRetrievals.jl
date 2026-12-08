@@ -1,7 +1,7 @@
-name = "OptimalEstimation"
+name = "OptimalEstimationRetrievals"
 uuid = "8b9d75e2-f43c-48c3-b960-67e08bc0a1b3"
 authors = ["cfranken <cfranken@caltech.edu>"]
-version = "0.2.0"
+version = "0.1.0"
 
 [deps]
 DocStringExtensions = "ffbed154-4ef7-542d-bbb7-c09d3a79fcae"
@@ -16,10 +16,10 @@ NonNegLeastSquares = "b7351bd1-99d9-5c5d-8786-f205a815c4d7"
 OSQP = "ab2f91bb-94b4-55e3-9ba0-7f65df51de79"
 
 [extensions]
-OptimalEstimationCUDAExt = "CUDA"
-OptimalEstimationForwardDiffExt = "ForwardDiff"
-OptimalEstimationJuMPExt = ["JuMP", "OSQP"]
-OptimalEstimationNonNegLeastSquaresExt = "NonNegLeastSquares"
+OptimalEstimationRetrievalsCUDAExt = "CUDA"
+OptimalEstimationRetrievalsForwardDiffExt = "ForwardDiff"
+OptimalEstimationRetrievalsJuMPExt = ["JuMP", "OSQP"]
+OptimalEstimationRetrievalsNonNegLeastSquaresExt = "NonNegLeastSquares"
 
 [compat]
 Aqua = "0.8"

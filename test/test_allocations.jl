@@ -1,4 +1,4 @@
-using OptimalEstimation, LinearAlgebra, Random, Test
+using OptimalEstimationRetrievals, LinearAlgebra, Random, Test
 
 # Allocation regression tests: solve! on a preallocated workspace must allocate
 # only a bounded amount of memory per call (factorization scratch only). These

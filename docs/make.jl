@@ -1,16 +1,16 @@
 using Documenter
-using OptimalEstimation
+using OptimalEstimationRetrievals
 
-DocMeta.setdocmeta!(OptimalEstimation, :DocTestSetup,
-                     :(using OptimalEstimation, LinearAlgebra); recursive=true)
+DocMeta.setdocmeta!(OptimalEstimationRetrievals, :DocTestSetup,
+                    :(using OptimalEstimationRetrievals, LinearAlgebra); recursive=true)
 
 makedocs(;
-    modules=[OptimalEstimation],
-    sitename="OptimalEstimation.jl",
+    modules=[OptimalEstimationRetrievals],
+    sitename="OptimalEstimationRetrievals.jl",
     authors="cfranken",
     format=Documenter.HTML(;
         prettyurls=get(ENV, "CI", "false") == "true",
-        canonical="https://remotesensingtools.github.io/OptimalEstimation.jl",
+        canonical="https://remotesensingtools.github.io/OptimalEstimationRetrievals.jl",
     ),
     pages=[
         "Home" => "index.md",
@@ -28,7 +28,7 @@ makedocs(;
 )
 
 deploydocs(;
-    repo="github.com/RemoteSensingTools/OptimalEstimation.jl",
+    repo="github.com/RemoteSensingTools/OptimalEstimationRetrievals.jl",
     devbranch="main",
     push_preview=true,
 )

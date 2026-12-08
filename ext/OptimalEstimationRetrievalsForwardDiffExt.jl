@@ -1,10 +1,10 @@
-module OptimalEstimationForwardDiffExt
+module OptimalEstimationRetrievalsForwardDiffExt
 
-using OptimalEstimation
+using OptimalEstimationRetrievals
 using ForwardDiff
 using ForwardDiff: JacobianConfig, Chunk
 
-import OptimalEstimation: jacobian!, ForwardDiffJacobian
+import OptimalEstimationRetrievals: jacobian!, ForwardDiffJacobian
 
 # Wrap a freshly-allocated `JacobianConfig` so the caller gets dual-number
 # pre-allocation without exposing it as a public field.

@@ -1,5 +1,5 @@
 """
-    OptimalEstimation
+    OptimalEstimationRetrievals
 
 A collection of linear and nonlinear inverse-problem solvers built around
 multiple dispatch. Choose a problem (`LinearProblem`, `BayesianLinearProblem`,
@@ -7,7 +7,7 @@ multiple dispatch. Choose a problem (`LinearProblem`, `BayesianLinearProblem`,
 `TikhonovL2`, `TikhonovSmoothness`, `NNLS`, `BoxConstrained`, `L1Regularized`)
 and dispatch via `solve(problem, algorithm)`.
 """
-module OptimalEstimation
+module OptimalEstimationRetrievals
 
 using LinearAlgebra
 using SparseArrays

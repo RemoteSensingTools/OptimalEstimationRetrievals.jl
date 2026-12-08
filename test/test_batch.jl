@@ -1,4 +1,4 @@
-using Test, OptimalEstimation, LinearAlgebra
+using Test, OptimalEstimationRetrievals, LinearAlgebra
 
 # Exercise the same callback, masks and status checks on host and device.
 function check_batch(to_backend, ::Type{T}=Float64) where T
@@ -26,8 +26,8 @@ function check_batch(to_backend, ::Type{T}=Float64) where T
                         fill(trueθ,1,batch),fill(0.3,1,batch))
     result = solve_batch(design!, args...; initial=to_backend(zeros(T,1,batch)), tol=1e-7)
     status = Array(result.status)
-    @test status == [OptimalEstimation.BatchConverged,OptimalEstimation.BatchConverged,
-                     OptimalEstimation.BatchNoMeasurements,OptimalEstimation.BatchRankDeficient]
+    @test status == [OptimalEstimationRetrievals.BatchConverged,OptimalEstimationRetrievals.BatchConverged,
+                     OptimalEstimationRetrievals.BatchNoMeasurements,OptimalEstimationRetrievals.BatchRankDeficient]
     for b in 1:2
         @test Array(result.state)[:,b] ≈ vcat(coeff,trueθ) atol=10sqrt(eps(T))
         J = hcat(K, coeff[4].*cos.(4 .* axis .+ trueθ))
@@ -56,7 +56,7 @@ function check_batch(to_backend, ::Type{T}=Float64) where T
         bounded = solve_batch(bounded!, args...; initial=lo, lower=lo, upper=hi,
                               steps=T[0.0005], line_search=strat)
         @test Array(bounded.state)[5,1] == T(0.1)
-        @test Array(bounded.status)[1] == OptimalEstimation.BatchConverged
+        @test Array(bounded.status)[1] == OptimalEstimationRetrievals.BatchConverged
     end
 
     function linear!(D, _)
@@ -66,7 +66,7 @@ function check_batch(to_backend, ::Type{T}=Float64) where T
     constant = solve_batch(linear!, args[1], args[2], to_backend(zeros(T,1,batch)),
                            to_backend(fill(T(Inf),1,batch)), nolin,nolin)
     @test Array(constant.state)[1,1] ≈ sum(y[:,1])/size(y,1) rtol=5sqrt(eps(T))
-    @test Array(constant.status)[1] == OptimalEstimation.BatchConverged
+    @test Array(constant.status)[1] == OptimalEstimationRetrievals.BatchConverged
 
     # Deliberately coarse differencing reverses the local cubic slope.
     # The final uphill proposal is small in posterior units; keep the accepted MAP.
@@ -81,16 +81,16 @@ function check_batch(to_backend, ::Type{T}=Float64) where T
     # tol, and keeps it.
     strict = BacktrackingSearch(max_backtracks=0, cost_tolerance=0)
     tiny = solve_batch(curved!, simple...; steps=T[1], tol=1, line_search=strict, stopping=LegacyStopping())
-    @test only(Array(tiny.status)) == OptimalEstimation.BatchConverged
-    @test only(Array(tiny.criterion)) == OptimalEstimation.StopShortenedTrial
+    @test only(Array(tiny.status)) == OptimalEstimationRetrievals.BatchConverged
+    @test only(Array(tiny.criterion)) == OptimalEstimationRetrievals.StopShortenedTrial
     @test Array(tiny.state)[2,1] == 0
     resolved = solve_batch(curved!, simple...; steps=T[1], tol=1, line_search=strict)
-    @test only(Array(resolved.status)) == OptimalEstimation.BatchConverged
-    @test only(Array(resolved.criterion)) == OptimalEstimation.StopStationaryWithoutDescent
+    @test only(Array(resolved.status)) == OptimalEstimationRetrievals.BatchConverged
+    @test only(Array(resolved.criterion)) == OptimalEstimationRetrievals.StopStationaryWithoutDescent
     @test Array(resolved.state)[2,1] == 0
     for stopping in (LegacyStopping(), ResolutionStopping())
         uphill = solve_batch(curved!, simple...; steps=T[1], tol=1e-5, line_search=strict, stopping)
-        @test only(Array(uphill.status)) == OptimalEstimation.BatchNoDescent
+        @test only(Array(uphill.status)) == OptimalEstimationRetrievals.BatchNoDescent
     end
 end
 
@@ -116,7 +116,7 @@ function check_batch_active_bounds(to_backend, ::Type{T}=Float64) where T
     result = solve_batch(bounded_design!, args...; affine_offset=true, lower, upper,
                          steps=T[0.01,0.01], tol=1e-7)
     state, fit = Array(result.state), Array(result.fitted)
-    @test all(==(OptimalEstimation.BatchConverged),Array(result.status))
+    @test all(==(OptimalEstimationRetrievals.BatchConverged),Array(result.status))
     @test state ≈ T[2 2 2; 0 0 1; 0.5 -0.5 0.3] atol=100eps(T)
     @test Array(result.cost) ≈ T[1.5,1.5,0] atol=100eps(T)
     # KKT signs at the lower and upper bounds, and zero slopes on the free
@@ -133,7 +133,7 @@ function check_batch_active_bounds(to_backend, ::Type{T}=Float64) where T
     end
     radiance = solve_batch(radiance_design!, args...; lower, upper,
                            steps=T[0.001,0.001], tol=1e-8)
-    @test all(==(OptimalEstimation.BatchConverged),Array(radiance.status))
+    @test all(==(OptimalEstimationRetrievals.BatchConverged),Array(radiance.status))
     @test Array(radiance.state) ≈ T[2 2 2; 0 0 0.5; 0.25 -0.25 0.15] atol=3sqrt(eps(T))
     @test Array(radiance.cost) ≈ T[1.5,1.5,0] atol=100eps(T)
 end
@@ -162,13 +162,13 @@ function check_batch_relinearization(to_backend, ::Type{T}=Float64) where T
                           zeros(T,2,2),fill(T(Inf),2,2)))
     config = (; affine_offset=true, initial, lower, steps=T[1,1], tol=1e-9)
     result = solve_batch(curved_bounded!,args...;config...)
-    @test Array(result.status) == fill(OptimalEstimation.BatchConverged,2)
+    @test Array(result.status) == fill(OptimalEstimationRetrievals.BatchConverged,2)
     @test Array(result.state) ≈ T[2 2; u u; 0 0] atol=20sqrt(eps(T))
     @test Array(result.cost) ≈ fill(T(0.09),2) atol=100eps(T)
     @test Array(result.iterations)[2] == 1
 
     limited = solve_batch(curved_bounded!,args...;config...,max_iter=1)
-    @test first(Array(limited.status)) == OptimalEstimation.BatchIterationLimit
+    @test first(Array(limited.status)) == OptimalEstimationRetrievals.BatchIterationLimit
     @test first(Array(limited.cost)) < one_sample[2]^2 + one_sample[3]^2
     @test Array(limited.iterations) == [1,1]
 end
@@ -200,8 +200,8 @@ function check_batch_affine(to_backend, ::Type{T}=Float64) where T
                               fill(f,1,3), fill(T(10),1,3)))
     initial = to_backend(reshape(T[1,-0.94,-0.9],1,3))
     result = solve_batch(log_design!, inputs...; affine_offset=true, initial, tol=1e-7)
-    @test Array(result.status) == [OptimalEstimation.BatchConverged,
-                              OptimalEstimation.BatchConverged, OptimalEstimation.BatchInvalidModel]
+    @test Array(result.status) == [OptimalEstimationRetrievals.BatchConverged,
+                              OptimalEstimationRetrievals.BatchConverged, OptimalEstimationRetrievals.BatchInvalidModel]
     @test size(result.state) == (2,3)
     @test size(result.covariance) == (2,2,3)
     for b in 1:2
@@ -222,7 +222,7 @@ function check_batch_affine(to_backend, ::Type{T}=Float64) where T
     # The first full proposal leaves the logarithm's domain on a retained row.
     # Backtracking in the default fit recovers a finite proposal for this sounding.
     full_step = solve_batch(log_design!, inputs...; affine_offset=true, initial, line_search=BacktrackingSearch(max_backtracks=0))
-    @test Array(full_step.status)[1] == OptimalEstimation.BatchNoDescent
+    @test Array(full_step.status)[1] == OptimalEstimationRetrievals.BatchNoDescent
     @test Array(full_step.state)[2,1] == one(T)
 
     # The second sounding accepts the full proposal while the first backtracks.
@@ -240,7 +240,7 @@ function check_batch_affine(to_backend, ::Type{T}=Float64) where T
     # A large differencing step puts the minus probe outside the retained domain.
     calls[] = 0
     one_sided = solve_batch(log_design!, inputs...; affine_offset=true, steps=T[0.2], tol=1e-7)
-    @test Array(one_sided.status)[1] == OptimalEstimation.BatchConverged
+    @test Array(one_sided.status)[1] == OptimalEstimationRetrievals.BatchConverged
     @test Array(one_sided.iterations)[1] == 1
     # One initial projection, two probes each for the step and posterior,
     # and one accepted trial. The base design needs no repeated calculation.
@@ -264,7 +264,7 @@ function check_batch_affine(to_backend, ::Type{T}=Float64) where T
     linear = solve_batch(fixed_offset!, linear_y, to_backend(noise[:,1:1]),
                          to_backend(zeros(T,1,1)), to_backend(fill(T(Inf),1,1)), nolin, nolin;
                          affine_offset=true)
-    @test only(Array(linear.status)) == OptimalEstimation.BatchConverged
+    @test only(Array(linear.status)) == OptimalEstimationRetrievals.BatchConverged
     @test only(Array(linear.state)) ≈ c
     @test Array(linear.fitted) ≈ Array(linear_y)
 end
@@ -299,7 +299,7 @@ function check_batch_correlated_prior(to_backend, ::Type{T}=Float64) where T
     prior = to_backend(P)
     result = solve_batch(design!,inputs...;nonlinear_precision=prior,affine_offset=true,
                          steps=fill(T(0.01),3),tol=1e-6)
-    @test all(==(OptimalEstimation.BatchConverged),Array(result.status))
+    @test all(==(OptimalEstimationRetrievals.BatchConverged),Array(result.status))
     for b in axes(y,2)
         mask = isfinite.(y[:,b]) .& isfinite.(noise[:,b])
         M = hcat(X,K)
@@ -366,7 +366,7 @@ function check_batch_prior_root(to_backend)
                                        repeat(nonlinear_mean,1,2),ones(2,2)))
     result = solve_batch(design!,args...;nonlinear_prior_root=root,affine_offset=true,
                          steps=fill(T(0.01),2),tol=1e-6)
-    @test all(==(OptimalEstimation.BatchConverged),Array(result.status))
+    @test all(==(OptimalEstimationRetrievals.BatchConverged),Array(result.status))
     S = [1. 0. 0.; 0. covariance[1,1] covariance[1,2]; 0. covariance[2,1] covariance[2,2]]
     μ = [0.7;nonlinear_mean]
     common_mode = [0.,1.,1.] / sqrt(2.)
@@ -401,7 +401,7 @@ end
 # derivative, and both must reach the same MAP state and posterior.
 function compare_batch_fits(a, b, ::Type{T}; state_tol, cov_tol) where T
     @test Array(a.status) == Array(b.status)
-    good = Array(a.status) .== OptimalEstimation.BatchConverged
+    good = Array(a.status) .== OptimalEstimationRetrievals.BatchConverged
     sa, sb = Float64.(Array(a.state)), Float64.(Array(b.state))
     ca, cb = Float64.(Array(a.covariance)), Float64.(Array(b.covariance))
     for k in findall(good)
@@ -463,8 +463,8 @@ function check_batch_analytic(to_backend, ::Type{T}=Float64) where T
     (; x, y, noise, σθ, gaussian!, gaussian_jacobian!, calls, inputs, config) = gaussian_line_problem(to_backend,T)
     fd = solve_batch(gaussian!,inputs...;config...)
     analytic = solve_batch(gaussian!,inputs...;config...,nonlinear_jacobian=gaussian_jacobian!)
-    @test Array(analytic.status) == [OptimalEstimation.BatchConverged,OptimalEstimation.BatchConverged,
-                                     OptimalEstimation.BatchNoMeasurements,OptimalEstimation.BatchConverged]
+    @test Array(analytic.status) == [OptimalEstimationRetrievals.BatchConverged,OptimalEstimationRetrievals.BatchConverged,
+                                     OptimalEstimationRetrievals.BatchNoMeasurements,OptimalEstimationRetrievals.BatchConverged]
     compare_batch_fits(analytic,fd,T;state_tol,cov_tol)
     @test Array(analytic.state)[3,2] == T(0.2)
     # The analytic posterior is the exact linearized MAP covariance.
@@ -507,7 +507,7 @@ function check_batch_analytic(to_backend, ::Type{T}=Float64) where T
     log_tol = tight ? 1e-12 : 1e-7
     log_fd = solve_batch(log_design!,log_inputs...;affine_offset=true,initial,tol=log_tol)
     log_analytic = solve_batch(log_design!,log_inputs...;affine_offset=true,initial,tol=log_tol,nonlinear_jacobian=log_jacobian!)
-    @test Array(log_analytic.status)[3] == OptimalEstimation.BatchInvalidModel
+    @test Array(log_analytic.status)[3] == OptimalEstimationRetrievals.BatchInvalidModel
     compare_batch_fits(log_analytic,log_fd,T;state_tol,cov_tol)
     for b in 1:2
         jac = hcat(1 .+ T(0.05) .* t .* f, @. c * T(0.05) * t + inv(t + f)) ./ T(0.1)
@@ -545,7 +545,7 @@ function check_batch_analytic(to_backend, ::Type{T}=Float64) where T
         root_fd = solve_batch(root_design!,root_inputs...;prior...,affine_offset=true,steps=fill(T(0.01),2),tol=1e-6)
         root_analytic = solve_batch(root_design!,root_inputs...;prior...,affine_offset=true,tol=1e-6,
                                     nonlinear_jacobian=root_jacobian!)
-        @test all(==(OptimalEstimation.BatchConverged),Array(root_analytic.status))
+        @test all(==(OptimalEstimationRetrievals.BatchConverged),Array(root_analytic.status))
         compare_batch_fits(root_analytic,root_fd,T;state_tol,cov_tol)
         @test Array(root_analytic.averaging_kernel) ≈ Array(root_fd.averaging_kernel) rtol=cov_tol atol=cov_tol
     end
@@ -575,7 +575,7 @@ function check_batch_nonfinite_jacobian(to_backend, ::Type{T}=Float64) where T
     @test all(k -> same(ignored,clean,k), axes(Array(clean.state),2))
     failed = solve_batch(gaussian!,inputs...;config...,nonlinear_jacobian=poisoned(included))
     status = Array(failed.status)
-    @test status[included.sounding] == OptimalEstimation.BatchInvalidModel
+    @test status[included.sounding] == OptimalEstimationRetrievals.BatchInvalidModel
     @test all(isnan, Array(failed.state)[:,included.sounding])
     others = filter(!=(included.sounding), axes(status,1))
     @test status[others] == Array(clean.status)[others]
@@ -593,7 +593,7 @@ end
 isdefined(@__MODULE__,:JET) && @eval @testset "batch analytic Jacobian optimization" begin
     for T in (Float64,Float32)
         problem = check_batch_analytic(identity,T)
-        JET.@test_opt target_modules=(OptimalEstimation,) solve_batch(problem.gaussian!,problem.inputs...;
+        JET.@test_opt target_modules=(OptimalEstimationRetrievals,) solve_batch(problem.gaussian!,problem.inputs...;
             problem.config...,nonlinear_jacobian=problem.gaussian_jacobian!)
     end
 end
@@ -622,22 +622,22 @@ state_of(r) = Array(r.state)[2,1]
 @testset "batch convergence at the cost resolution" begin
     reference = check_batch_cost_resolution(identity,Float64)
     for r in reference
-        @test only(Array(r.status)) == OptimalEstimation.BatchConverged
-        @test only(Array(r.criterion)) == OptimalEstimation.StopStepTolerance
+        @test only(Array(r.status)) == OptimalEstimationRetrievals.BatchConverged
+        @test only(Array(r.criterion)) == OptimalEstimationRetrievals.StopStepTolerance
     end
     # In Float64 the resolution allowance is below the cost tolerance: same fit.
     @test state_of(reference.legacy) == state_of(reference.resolution)
     single = check_batch_cost_resolution(identity,Float32)
-    @test only(Array(single.legacy.status)) == OptimalEstimation.BatchNoDescent
+    @test only(Array(single.legacy.status)) == OptimalEstimationRetrievals.BatchNoDescent
     @test state_of(single.legacy) == 0
-    @test only(Array(single.resolution.status)) == OptimalEstimation.BatchConverged
-    @test only(Array(single.strict.status)) == OptimalEstimation.BatchConverged
+    @test only(Array(single.resolution.status)) == OptimalEstimationRetrievals.BatchConverged
+    @test only(Array(single.strict.status)) == OptimalEstimationRetrievals.BatchConverged
     # The criterion is that of the final, converging trial. The state lies
     # near zero, so a final trial within the absolute rounding of the scale
     # max(1, |θ|) that does not lower the cost beyond its resolution leaves it
     # unchanged and converges it as stationary.
-    @test only(Array(single.strict.criterion)) in (OptimalEstimation.StopStepTolerance,OptimalEstimation.StopCostResolution,
-                                                   OptimalEstimation.StopStationaryWithoutDescent)
+    @test only(Array(single.strict.criterion)) in (OptimalEstimationRetrievals.StopStepTolerance,OptimalEstimationRetrievals.StopCostResolution,
+                                                   OptimalEstimationRetrievals.StopStationaryWithoutDescent)
     for r in (single.resolution,single.strict)
         @test state_of(r) ≈ state_of(reference.resolution) rtol=sqrt(eps(Float32))
     end
@@ -693,15 +693,15 @@ end
     f = NOISY_TRIAL_FIXTURE
     fits = check_batch_stationary_without_descent(identity,Float32)
     for r in (fits.optimum,fits.bound)
-        @test only(Array(r.status)) == OptimalEstimation.BatchConverged
-        @test only(Array(r.criterion)) == OptimalEstimation.StopStationaryWithoutDescent
+        @test only(Array(r.status)) == OptimalEstimationRetrievals.BatchConverged
+        @test only(Array(r.criterion)) == OptimalEstimationRetrievals.StopStationaryWithoutDescent
         @test only(Array(r.iterations)) == 1
     end
     @test state_of(fits.optimum) == Float32(f.slope)
     @test state_of(fits.bound) == Float32(f.slope-f.bound_gap)
     for r in (fits.interior,fits.inward)
-        @test only(Array(r.status)) == OptimalEstimation.BatchNoDescent
-        @test only(Array(r.criterion)) == OptimalEstimation.StopNone
+        @test only(Array(r.status)) == OptimalEstimationRetrievals.BatchNoDescent
+        @test only(Array(r.criterion)) == OptimalEstimationRetrievals.StopNone
     end
     @test state_of(fits.interior) == Float32(f.slope+f.far)
     @test state_of(fits.inward) == Float32(f.slope-f.far)
@@ -709,8 +709,8 @@ end
     # accepted, but it rounds back onto the optimum and so ends the search.
     reference = check_batch_stationary_without_descent(identity,Float64)
     for r in (reference.optimum,reference.bound)
-        @test only(Array(r.status)) == OptimalEstimation.BatchConverged
-        @test only(Array(r.criterion)) == OptimalEstimation.StopStationaryWithoutDescent
+        @test only(Array(r.status)) == OptimalEstimationRetrievals.BatchConverged
+        @test only(Array(r.criterion)) == OptimalEstimationRetrievals.StopStationaryWithoutDescent
         @test only(Array(r.iterations)) == 1
     end
 end
@@ -725,7 +725,7 @@ const DECREMENT_TOL = 1e-5
     # iteration changes, and an unchanged trial ends the search.
     for start in (f.slope, 0, f.slope+f.far)
         r = noisy_trial_fit(identity,Float32,0; start, tol=DECREMENT_TOL)
-        @test only(Array(r.status)) == OptimalEstimation.BatchConverged
+        @test only(Array(r.status)) == OptimalEstimationRetrievals.BatchConverged
         @test only(Array(r.decrement)) <= DECREMENT_TOL*states
         @test state_of(r) ≈ f.slope rtol=4eps(Float32)
     end
@@ -733,12 +733,12 @@ const DECREMENT_TOL = 1e-5
     # outcome; the fit neither cycles nor burns its iterations.
     fits = [noisy_trial_fit(identity,Float32,0; start=f.slope, tol=DECREMENT_TOL, max_iter) for max_iter in 1:12]
     for r in fits
-        @test only(Array(r.status)) == OptimalEstimation.BatchConverged
+        @test only(Array(r.status)) == OptimalEstimationRetrievals.BatchConverged
         @test only(Array(r.iterations)) == 1
         @test Array(r.state) == Array(first(fits).state)
     end
     legacy = noisy_trial_fit(identity,Float32,0; start=f.slope, tol=DECREMENT_TOL, stopping=LegacyStopping())
-    @test only(Array(legacy.status)) == OptimalEstimation.BatchConverged
+    @test only(Array(legacy.status)) == OptimalEstimationRetrievals.BatchConverged
     @test only(Array(legacy.iterations)) == 2
     # Ratchet: under trial noise, a returned cost never exceeds the lowest
     # cost of a shorter run by more than one allowance.
@@ -748,17 +748,17 @@ const DECREMENT_TOL = 1e-5
     costs = [only(Array(r.cost)) for r in runs]
     for m in 2:length(costs)
         best = minimum(costs[1:m-1])
-        @test costs[m] <= best + OptimalEstimation._cost_allowance(ResolutionStopping(),search,best,Float32)
+        @test costs[m] <= best + OptimalEstimationRetrievals._cost_allowance(ResolutionStopping(),search,best,Float32)
         status = only(Array(runs[m].status))
         # Unconverged fits return their lowest-cost state.
-        status == OptimalEstimation.BatchConverged || @test costs[m] <= best
+        status == OptimalEstimationRetrievals.BatchConverged || @test costs[m] <= best
     end
     # The decrement is zero without nonlinear states and NaN for failed fits.
     n = 8
     y = ones(Float64,n,2)
     y[:,2] .= NaN
     linear = solve_batch((D,θ) -> (D .= 1; D), y, ones(n,2), zeros(1,2), fill(Inf,1,2), zeros(0,2), ones(0,2))
-    @test Array(linear.status) == [OptimalEstimation.BatchConverged, OptimalEstimation.BatchNoMeasurements]
+    @test Array(linear.status) == [OptimalEstimationRetrievals.BatchConverged, OptimalEstimationRetrievals.BatchNoMeasurements]
     @test Array(linear.decrement)[1] == 0 && isnan(Array(linear.decrement)[2])
 end
 
@@ -774,19 +774,19 @@ end
         r = noisy_trial_fit(identity,Float32,relative; start=f.small_slope, slope=f.small_slope,
                             tol=f.unreachable_tol, max_iter)
         status = only(Array(r.status))
-        @test status in (OptimalEstimation.BatchConverged, OptimalEstimation.BatchNoDescent)
+        @test status in (OptimalEstimationRetrievals.BatchConverged, OptimalEstimationRetrievals.BatchNoDescent)
         @test only(Array(r.iterations)) < max_iter
         # Resolved to the model's absolute rounding, which the state scale max(1, |θ|) sets.
-        @test abs(state_of(r) - f.small_slope) <= OptimalEstimation.UNCHANGED_STATE_ULPS*eps(Float32)
+        @test abs(state_of(r) - f.small_slope) <= OptimalEstimationRetrievals.UNCHANGED_STATE_ULPS*eps(Float32)
     end
     # At the default tolerance the same fit is certified at once.
     r = noisy_trial_fit(identity,Float32,0; start=f.small_slope, slope=f.small_slope, tol=DECREMENT_TOL)
-    @test only(Array(r.status)) == OptimalEstimation.BatchConverged
+    @test only(Array(r.status)) == OptimalEstimationRetrievals.BatchConverged
     @test only(Array(r.iterations)) == 1
 end
 
 @testset "batch stopping rules" begin
-    OE = OptimalEstimation
+    OE = OptimalEstimationRetrievals
     search = BacktrackingSearch(cost_tolerance=0)
     for T in (Float32,Float64)
         cost = T(1000)

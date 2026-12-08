@@ -1,5 +1,5 @@
 [deps]
 BenchmarkTools = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
-OptimalEstimation = "8b9d75e2-f43c-48c3-b960-67e08bc0a1b3"
+OptimalEstimationRetrievals = "8b9d75e2-f43c-48c3-b960-67e08bc0a1b3"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"

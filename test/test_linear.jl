@@ -1,4 +1,4 @@
-using OptimalEstimation, LinearAlgebra, Random, Test
+using OptimalEstimationRetrievals, LinearAlgebra, Random, Test
 
 @testset "LinearProblem — unweighted, diagonal Sₑ, dense Sₑ" begin
     Random.seed!(42)

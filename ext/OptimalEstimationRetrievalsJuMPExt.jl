@@ -1,11 +1,11 @@
-module OptimalEstimationJuMPExt
+module OptimalEstimationRetrievalsJuMPExt
 
-using OptimalEstimation
+using OptimalEstimationRetrievals
 using JuMP
 using OSQP
 using LinearAlgebra
 
-import OptimalEstimation: solve, BoxConstrained, LinearProblem, InverseSolution
+import OptimalEstimationRetrievals: solve, BoxConstrained, LinearProblem, InverseSolution
 
 function solve(prob::LinearProblem, alg::BoxConstrained)
     K, y, Sₑ = prob.K, prob.y, prob.Sₑ
@@ -33,7 +33,7 @@ function solve(prob::LinearProblem, alg::BoxConstrained)
     r = K * x̂ - y
     copyto!(sol.r, r)
     sol.χ² = Sₑ === nothing ? dot(r, r) / max(n - m, 1) :
-                              OptimalEstimation._reduced_chi2(r, Sₑ, n, m)
+                              OptimalEstimationRetrievals._reduced_chi2(r, Sₑ, n, m)
     sol.iterations = 1
     sol.converged = (termination_status(model) ∈ (MOI.OPTIMAL,
                                                    MOI.ALMOST_OPTIMAL,

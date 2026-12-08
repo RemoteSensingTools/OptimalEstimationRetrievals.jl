@@ -1,4 +1,4 @@
-using OptimalEstimation, LinearAlgebra, Random, Test
+using OptimalEstimationRetrievals, LinearAlgebra, Random, Test
 include("test_utils.jl")
 
 @testset "Nonlinear iteration" begin

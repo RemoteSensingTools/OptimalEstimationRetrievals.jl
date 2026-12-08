@@ -3,7 +3,7 @@
 Recover a sparse state vector from a noisy linear measurement using FISTA.
 
 ```julia
-using OptimalEstimation, LinearAlgebra, Random
+using OptimalEstimationRetrievals, LinearAlgebra, Random
 Random.seed!(0)
 
 n, m = 100, 20

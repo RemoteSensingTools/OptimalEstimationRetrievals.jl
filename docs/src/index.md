@@ -1,4 +1,4 @@
-# OptimalEstimation.jl
+# OptimalEstimationRetrievals.jl
 
 A Julia package for linear and nonlinear inverse problems built around multiple
 dispatch. Choose a problem type, an algorithm, and call `solve`.
@@ -7,13 +7,13 @@ dispatch. Choose a problem type, an algorithm, and call `solve`.
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/RemoteSensingTools/OptimalEstimation.jl")
+Pkg.add(url="https://github.com/RemoteSensingTools/OptimalEstimationRetrievals.jl")
 ```
 
 ## Quick start — linear Bayesian retrieval
 
 ```julia
-using OptimalEstimation, LinearAlgebra
+using OptimalEstimationRetrievals, LinearAlgebra
 
 n, m = 200, 8
 K   = randn(n, m)

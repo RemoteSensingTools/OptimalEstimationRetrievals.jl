@@ -1,10 +1,10 @@
-module OptimalEstimationNonNegLeastSquaresExt
+module OptimalEstimationRetrievalsNonNegLeastSquaresExt
 
-using OptimalEstimation
+using OptimalEstimationRetrievals
 using NonNegLeastSquares
 using LinearAlgebra
 
-import OptimalEstimation: solve, NNLS, LinearProblem, InverseSolution
+import OptimalEstimationRetrievals: solve, NNLS, LinearProblem, InverseSolution
 
 function solve(prob::LinearProblem, ::NNLS)
     K, y, Sₑ = prob.K, prob.y, prob.Sₑ
@@ -16,7 +16,7 @@ function solve(prob::LinearProblem, ::NNLS)
     r = K * x̂ - y
     copyto!(sol.r, r)
     sol.χ² = Sₑ === nothing ? dot(r, r) / max(n - m, 1) :
-                              OptimalEstimation._reduced_chi2(r, Sₑ, n, m)
+                              OptimalEstimationRetrievals._reduced_chi2(r, Sₑ, n, m)
     sol.iterations = 1
     sol.converged = true
     return sol

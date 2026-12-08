@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Renamed the package and module from `OptimalEstimation` to
+  `OptimalEstimationRetrievals` (same UUID) for registration in the General
+  registry, where the name `OptimalEstimation` belongs to an unrelated package.
+  Extensions are now `OptimalEstimationRetrievals<X>Ext`. Version reset to
+  0.1.0 as the first registered release.
 - Breaking: `solve_batch` takes its trial-step rule as a type,
   `line_search=BacktrackingSearch(; step_reduction, max_backtracks,
   cost_tolerance)` or `FullStepSearch()` (`batch_line_search(strategy)` maps a

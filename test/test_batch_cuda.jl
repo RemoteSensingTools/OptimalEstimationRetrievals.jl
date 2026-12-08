@@ -38,7 +38,7 @@ end
     for start in (f.slope, 0)
         host = noisy_trial_fit(identity,Float32,0; start, tol=DECREMENT_TOL)
         device = noisy_trial_fit(CuArray,Float32,0; start, tol=DECREMENT_TOL)
-        @test only(Array(device.status)) == OptimalEstimation.BatchConverged
+        @test only(Array(device.status)) == OptimalEstimationRetrievals.BatchConverged
         @test only(Array(device.decrement)) <= 2DECREMENT_TOL
         @test state_of(device) ≈ state_of(host) rtol=4eps(Float32)
     end
@@ -49,9 +49,9 @@ end
     for relative in (0, f.float_noise*eps(Float32))
         device = noisy_trial_fit(CuArray,Float32,relative; start=f.small_slope, slope=f.small_slope,
                                  tol=f.unreachable_tol, max_iter)
-        @test only(Array(device.status)) in (OptimalEstimation.BatchConverged, OptimalEstimation.BatchNoDescent)
+        @test only(Array(device.status)) in (OptimalEstimationRetrievals.BatchConverged, OptimalEstimationRetrievals.BatchNoDescent)
         @test only(Array(device.iterations)) < max_iter
-        @test abs(state_of(device) - f.small_slope) <= OptimalEstimation.UNCHANGED_STATE_ULPS*eps(Float32)
+        @test abs(state_of(device) - f.small_slope) <= OptimalEstimationRetrievals.UNCHANGED_STATE_ULPS*eps(Float32)
     end
 end
 @testset "CUDA batch analytic nonlinear Jacobian" begin

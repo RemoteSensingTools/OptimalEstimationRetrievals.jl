@@ -1,4 +1,4 @@
-using OptimalEstimation, LinearAlgebra, Random, Test
+using OptimalEstimationRetrievals, LinearAlgebra, Random, Test
 
 @testset "Extensions" begin
     Random.seed!(2026)
@@ -18,7 +18,7 @@ using OptimalEstimation, LinearAlgebra, Random, Test
         ws = (Fx_pert=Vector{Float64}(undef, n),
               jac_scratch=Vector{Float64}(undef, m))
         J = similar(J_ref)
-        OptimalEstimation.jacobian!(J, ForwardDiffJacobian(), F!, x, ws)
+        OptimalEstimationRetrievals.jacobian!(J, ForwardDiffJacobian(), F!, x, ws)
         @test isapprox(J, J_ref; rtol=1.0e-12)
     end
 

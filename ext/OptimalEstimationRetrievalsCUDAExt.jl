@@ -1,7 +1,7 @@
-module OptimalEstimationCUDAExt
+module OptimalEstimationRetrievalsCUDAExt
 
 using CUDA
-import OptimalEstimation: _batch_each!, _batch_matching_backend
+import OptimalEstimationRetrievals: _batch_each!, _batch_matching_backend
 
 _batch_matching_backend(::CuArray, ::CuArray) = true
 

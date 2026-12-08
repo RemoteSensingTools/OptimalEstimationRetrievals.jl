@@ -1,6 +1,6 @@
-using Aqua, JET, Test, OptimalEstimation
+using Aqua, JET, Test, OptimalEstimationRetrievals
 
-@testset "OptimalEstimation.jl" begin
+@testset "OptimalEstimationRetrievals.jl" begin
     include("test_linear.jl")
     include("test_rodgers.jl")
     include("test_fixed_gain.jl")
@@ -16,11 +16,11 @@ using Aqua, JET, Test, OptimalEstimation
 end
 
 @testset "Aqua/JET quality" begin
-    Aqua.test_all(OptimalEstimation)
+    Aqua.test_all(OptimalEstimationRetrievals)
     if get(ENV, "OPTIMAL_ESTIMATION_RUN_JET", "false") == "true"
         JET.test_package(
-            OptimalEstimation;
-            target_modules=(OptimalEstimation,),
+            OptimalEstimationRetrievals;
+            target_modules=(OptimalEstimationRetrievals,),
         )
     end
 end

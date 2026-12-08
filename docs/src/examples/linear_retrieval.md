@@ -3,7 +3,7 @@
 A walkthrough of a simple Bayesian linear retrieval using `RodgersQR`.
 
 ```julia
-using OptimalEstimation, LinearAlgebra, Random
+using OptimalEstimationRetrievals, LinearAlgebra, Random
 Random.seed!(0)
 
 # Synthetic problem: 200 measurements, 8 state parameters

@@ -18,7 +18,7 @@ When `F(x) = Kx` is linear, the MAP estimate has the closed form
 The posterior covariance is `Ŝ = (Kᵀ Sₑ⁻¹ K + Sₐ⁻¹)⁻¹`, the averaging kernel
 is `A = Ŝ Kᵀ Sₑ⁻¹ K`, and the gain matrix is `G = Ŝ Kᵀ Sₑ⁻¹`.
 
-`OptimalEstimation` exposes two numerically distinct paths for this estimator:
+`OptimalEstimationRetrievals` exposes two numerically distinct paths for this estimator:
 
 - [`RodgersQR`](@ref) factors the *augmented system*
   `[Sₑ^{-1/2} K; Sₐ^{-1/2}] x = [Sₑ^{-1/2}(y - K xₐ); 0]` via QR. The

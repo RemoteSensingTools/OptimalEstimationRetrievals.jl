@@ -1,4 +1,4 @@
-# OptimalEstimation.jl
+# OptimalEstimationRetrievals.jl
 
 Julian-style inverse-problem solvers with multiple dispatch: pick a problem,
 pick an algorithm, call `solve`.
@@ -25,13 +25,13 @@ allocations in hot loops.
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/RemoteSensingTools/OptimalEstimation.jl")
+Pkg.add(url="https://github.com/RemoteSensingTools/OptimalEstimationRetrievals.jl")
 ```
 
 ## Linear Bayesian example (10 lines)
 
 ```julia
-using OptimalEstimation, LinearAlgebra
+using OptimalEstimationRetrievals, LinearAlgebra
 n, m = 200, 8
 K, y, xₐ = randn(n, m), randn(n), zeros(m)
 Sₐ, Sₑ   = Diagonal(fill(1.0, m)), Diagonal(fill(0.05^2, n))
@@ -68,7 +68,7 @@ averaging kernels, and per-sounding status remain on the device.
 ```julia
 fit = solve_batch(design!, radiance, noise, coefficient_mean, coefficient_sigma,
                   nonlinear_mean, nonlinear_sigma; lower, upper, steps)
-good = fit.status .== OptimalEstimation.BatchConverged
+good = fit.status .== OptimalEstimationRetrievals.BatchConverged
 ```
 
 `steps` specifies finite-difference increments in each parameter's own units.
@@ -103,4 +103,4 @@ uncertainties are masked independently per sounding. Rank failure is reported
 for the individual fit. Run `test/test_batch_cuda.jl` in a GPU-enabled Julia
 environment to check CPU/CUDA results against an analytical posterior.
 
-For full documentation and examples, see [the docs](https://remotesensingtools.github.io/OptimalEstimation.jl).
+For full documentation and examples, see [the docs](https://remotesensingtools.github.io/OptimalEstimationRetrievals.jl).

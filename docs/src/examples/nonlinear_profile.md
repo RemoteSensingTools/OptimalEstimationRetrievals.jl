@@ -4,7 +4,7 @@ Fitting a two-parameter exponential decay `F(x) = x₁ exp(−x₂ t)` with Gaus
 and Levenberg–Marquardt.
 
 ```julia
-using OptimalEstimation, LinearAlgebra, Random
+using OptimalEstimationRetrievals, LinearAlgebra, Random
 Random.seed!(0)
 
 t = collect(range(0.0, 5.0; length=80))

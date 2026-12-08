@@ -1,4 +1,4 @@
-using OptimalEstimation, LinearAlgebra, Random, SparseArrays, Test
+using OptimalEstimationRetrievals, LinearAlgebra, Random, SparseArrays, Test
 
 @testset "TikhonovL2" begin
     Random.seed!(33)
@@ -57,7 +57,7 @@ end
         α = 0.5
         prob = LinearProblem(K, y)
         sol = solve(prob, TikhonovSmoothness(α; order=1))
-        L = OptimalEstimation.diff_operator(m, 1)
+        L = OptimalEstimationRetrievals.diff_operator(m, 1)
         x_ref = (K' * K + α^2 * Matrix(L)' * Matrix(L)) \ (K' * y)
         @test isapprox(sol.x̂, x_ref; rtol=1.0e-8)
     end
@@ -66,7 +66,7 @@ end
         α = 1.0
         prob = LinearProblem(K, y)
         sol = solve(prob, TikhonovSmoothness(α; order=2))
-        L = OptimalEstimation.diff_operator(m, 2)
+        L = OptimalEstimationRetrievals.diff_operator(m, 2)
         x_ref = (K' * K + α^2 * Matrix(L)' * Matrix(L)) \ (K' * y)
         @test isapprox(sol.x̂, x_ref; rtol=1.0e-8)
     end
@@ -77,7 +77,7 @@ end
         prob = LinearProblem(K, y; Sₑ=Diagonal(σ .^ 2))
         sol = solve(prob, TikhonovSmoothness(α; order=2))
         W = Diagonal(1.0 ./ σ)
-        L = OptimalEstimation.diff_operator(m, 2)
+        L = OptimalEstimationRetrievals.diff_operator(m, 2)
         x_ref = ((W * K)' * (W * K) + α^2 * Matrix(L)' * Matrix(L)) \
                  ((W * K)' * (W * y))
         @test isapprox(sol.x̂, x_ref; rtol=1.0e-8)

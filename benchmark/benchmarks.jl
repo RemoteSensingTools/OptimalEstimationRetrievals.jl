@@ -1,4 +1,4 @@
-# Benchmark suite for OptimalEstimation.
+# Benchmark suite for OptimalEstimationRetrievals.
 #
 # Run from the package root:
 #     julia --project=benchmark benchmark/benchmarks.jl
@@ -6,7 +6,7 @@
 # Optionally save baseline results:
 #     julia --project=benchmark -e 'include("benchmark/benchmarks.jl"); BenchmarkTools.save("benchmark/baseline.json", results)'
 
-using BenchmarkTools, OptimalEstimation, LinearAlgebra, Random, Printf
+using BenchmarkTools, OptimalEstimationRetrievals, LinearAlgebra, Random, Printf
 
 const SUITE = BenchmarkGroup()
 

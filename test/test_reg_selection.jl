@@ -1,4 +1,4 @@
-using OptimalEstimation, LinearAlgebra, Random, Test
+using OptimalEstimationRetrievals, LinearAlgebra, Random, Test
 
 # Simulate the classic "Shaw" ill-posed problem (1D integral equation, discretized).
 function shaw_problem(n)

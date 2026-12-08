@@ -10,7 +10,7 @@ set_initial_guess!
 InverseSolution
 AbstractInverseProblem
 AbstractSolverAlgorithm
-OptimalEstimation.AbstractWorkspace
+OptimalEstimationRetrievals.AbstractWorkspace
 AbstractNonlinearStrategy
 AbstractJacobianMethod
 AbstractRegParamSelector

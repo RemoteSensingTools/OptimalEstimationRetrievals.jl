@@ -1,4 +1,4 @@
-using OptimalEstimation, LinearAlgebra, Random, Test
+using OptimalEstimationRetrievals, LinearAlgebra, Random, Test
 
 @testset "Separable linear/nonlinear Bayesian retrieval" begin
     Random.seed!(409)

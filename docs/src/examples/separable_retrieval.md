@@ -6,7 +6,7 @@ a nonlinear decay parameter; the same pattern accommodates SIF/continuum
 coefficients plus wavelength shift, H₂O, O₂, or ILS states.
 
 ```julia
-using OptimalEstimation, LinearAlgebra
+using OptimalEstimationRetrievals, LinearAlgebra
 
 t = collect(range(0.0, 4.0; length=100))
 design! = function (K, θ)
