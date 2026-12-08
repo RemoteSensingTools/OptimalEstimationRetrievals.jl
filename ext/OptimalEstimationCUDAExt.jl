@@ -1,7 +1,9 @@
 module OptimalEstimationCUDAExt
 
 using CUDA
-import OptimalEstimation: _batch_each!
+import OptimalEstimation: _batch_each!, _batch_matching_backend
+
+_batch_matching_backend(::CuArray, ::CuArray) = true
 
 function batch_kernel(f, count, args)
     b = (blockIdx().x - 1) * blockDim().x + threadIdx().x

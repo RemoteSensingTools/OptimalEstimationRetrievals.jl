@@ -75,7 +75,9 @@ export InverseSolution, allocate_workspace, set_initial_guess!
 export FixedGainPlan, prepare_fixed_gain
 
 # Core API
-export solve, solve!, solve_batch, BatchFitStatus
+export solve, solve!, solve_batch, BatchFitStatus, BatchStopCriterion,
+       BatchLineSearch, BacktrackingSearch, FullStepSearch, batch_line_search,
+       BatchStopping, ResolutionStopping, LegacyStopping
 
 # Diagnostics
 export averaging_kernel, gain_matrix, degrees_of_freedom,

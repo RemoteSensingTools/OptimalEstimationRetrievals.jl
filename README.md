@@ -72,6 +72,31 @@ good = fit.status .== OptimalEstimation.BatchConverged
 ```
 
 `steps` specifies finite-difference increments in each parameter's own units.
+Alternatively, `nonlinear_jacobian(D, G, θ, c)` fills the design and, in the
+same pass, `G[:,k,b]`, the derivative of the model `D*c` (plus any affine
+offset) with respect to `θ[k,b]` at fixed coefficients `c`. The solver then
+evaluates no difference probes. Supply one of `steps` and `nonlinear_jacobian`.
+`line_search` (`BacktrackingSearch()` or `FullStepSearch()`) and `stopping`
+(`ResolutionStopping()` or `LegacyStopping()`) are types; `fit.criterion`
+records which criterion ended each converged fit, and `fit.decrement` the
+Newton decrement at the returned state. `ResolutionStopping` accepts trials
+against the lowest cost so far plus its floating-point resolution and
+converges when the bound-projected Newton decrement of the joint solve,
+`d² = Σ_{j=p+1}^{s} (Qᵀr̃)_j²` over the nonlinear block only (`p` linear of `s`
+states), satisfies `d² ≤ tol·s`; the linear block is left out because it holds
+only the rounding of the conditional linear solve, which in Float32 can exceed
+the threshold at the optimum. Omitting it is valid because the linear states
+are unbounded and re-solved conditionally at every trial, so their block is
+zero at every evaluated state; a bound on a linear state would break this and
+need the full decrement. When no trial moves the state (an accepted trial
+counts as unmoved when every nonlinear state changes by at most
+`UNCHANGED_STATE_ULPS` ulps of itself or, if the trial did not lower the cost
+beyond its resolution, of `max(1, |θ|)`, so states near zero are compared
+with absolute rounding), a
+stationary state below that tolerance converges as
+`StopStationaryWithoutDescent`, and otherwise the fit ends `BatchNoDescent`.
+Unconverged fits return their lowest-cost state. The criteria are solver
+diagnostics: all converged classes are equally converged.
 The solver uses an augmented QR factorization and exact conditional linear
 fits at each nonlinear state. Nonfinite observations and invalid measurement
 uncertainties are masked independently per sounding. Rank failure is reported
