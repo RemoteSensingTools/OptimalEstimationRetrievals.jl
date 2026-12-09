@@ -284,6 +284,13 @@ function _batch_each!(f, reference::Matrix, args...)
     return nothing
 end
 
+# Conditional linear MAP followed by the modeled spectrum and its cost.
+function _batch_projection!(y, factor, projection, trial)
+    _batch_each!(_batch_factor!, y, factor...)
+    _batch_each!(_batch_project!, y, projection...)
+    return nothing
+end
+
 @inline _usable(y, σ) = isfinite(y) && isfinite(σ) && σ > zero(σ)
 
 @inline function _batch_probe_step(x, lower, upper, step, relstep, refined)
@@ -1025,11 +1032,12 @@ function solve_batch(design!, y::AbstractMatrix{T}, noise::AbstractMatrix{T},
            fixed=similar(y,Bool,(s,batch)), active=fill!(similar(accepted),false),
            stationary=fill!(similar(accepted),true), refined=fill!(similar(accepted),false))
     end
-    function project!(design, trial, prediction, objective)
-        _batch_each!(_batch_factor!, y, design, y, noise, prior, priorσ, state, fitted,
-                     Q, R, scales, rhs, x, outcome, false, affine_offset, T(ranktol), nothing)
-        _batch_each!(_batch_project!, y, design, y, noise, prior, priorσ, trial,
-                     linear, outcome, prediction, objective, affine_offset, prior_root)
+    function project!(design, θtrial, prediction, objective, trial)
+        factor = (design, y, noise, prior, priorσ, state, fitted, Q, R, scales, rhs,
+                  x, outcome, false, affine_offset, T(ranktol), nothing)
+        projection = (design, y, noise, prior, priorσ, θtrial, linear, outcome,
+                      prediction, objective, affine_offset, prior_root)
+        _batch_projection!(y, factor, projection, trial)
     end
     function differences!(bounds)
         if steps === nothing
@@ -1079,7 +1087,7 @@ function solve_batch(design!, y::AbstractMatrix{T}, noise::AbstractMatrix{T},
             # The probe workspace holds trials after the Jacobian is assembled.
             # Each accepted sounding updates its own base design for the next pass.
             design!(Dplus,θplus)
-            project!(Dplus,θplus,candidatefit,candidatecost)
+            project!(Dplus,θplus,candidatefit,candidatecost,(; status, accepted))
             _batch_each!(_batch_accept!, y, state, fitted, cost, D, status, iterations,
                          accepted, delta, θplus, linear, candidatefit, candidatecost, Dplus,
                          outcome, J, noise, y, priorσ, iteration, T(tol), search, stopping,
@@ -1102,7 +1110,7 @@ function solve_batch(design!, y::AbstractMatrix{T}, noise::AbstractMatrix{T},
         return backtrack!(iteration)
     end
     design!(D,θ)
-    project!(D, θ, fitted, cost)
+    project!(D, θ, fitted, cost, nothing)
     copyto!(status,outcome)
     statusrow = reshape(status,1,batch)
     @views @. state[1:p,:] = ifelse(statusrow == BatchActive, linear, nan)

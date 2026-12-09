@@ -3,6 +3,21 @@ using CUDA
 CUDA.functional() || error("A working CUDA device is required for this test")
 CUDA.allowscalar(false)
 include("test_batch.jl")
+
+@testset "CUDA QR covers a partially filled final block" begin
+    processors = CUDA.attribute(CUDA.device(), CUDA.DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT)
+    batch = 2 * processors + 1
+    truth = Float32.(1:batch)
+    observations = CuArray(repeat(reshape(truth, 1, :), 4, 1))
+    no_states = CUDA.zeros(Float32, 0, batch)
+    design!(D, θ) = fill!(D, 1f0)
+    fit = solve_batch(design!, observations, CUDA.ones(Float32, 4, batch),
+                      CUDA.zeros(Float32, 1, batch), CuArray(fill(Inf32, 1, batch)),
+                      no_states, no_states)
+    @test all(==(OptimalEstimationRetrievals.BatchConverged), Array(fit.status))
+    @test vec(Array(fit.state)) ≈ truth
+end
+
 @testset "CUDA batch separable MAP" begin
     check_batch(CuArray)
     check_batch(CuArray,Float32)
