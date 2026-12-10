@@ -178,6 +178,28 @@ end
     check_batch_relinearization(identity,Float32)
 end
 
+struct MaskedTrialDesign{F,S}
+    design!::F
+    full_calls::Base.RefValue{Int}
+    trials::S
+end
+
+function (design::MaskedTrialDesign)(D,θ)
+    design.full_calls[] += 1
+    return design.design!(D,θ)
+end
+
+function OptimalEstimationRetrievals.batch_trial_design!(design::MaskedTrialDesign,D,θ,trial)
+    push!(design.trials,(copy(trial.status),copy(trial.accepted)))
+    fill!(D,NaN)
+    for b in axes(θ,2)
+        if trial.status[b] == OptimalEstimationRetrievals.BatchActive && !trial.accepted[b]
+            design.design!(view(D,:,:,b:b),view(θ,:,b:b))
+        end
+    end
+    return D
+end
+
 function check_batch_affine(to_backend, ::Type{T}=Float64) where T
     coordinates = T[0.5, 1, 1.35, 1.6, 2, 2.5, 3]
     coord = to_backend(reshape(coordinates, :, 1))
@@ -236,6 +258,24 @@ function check_batch_affine(to_backend, ::Type{T}=Float64) where T
     @test Array(mixed.state)[:,2] ≈ vec(Array(second.state))
     @test Array(mixed.fitted)[included,2] ≈ Array(second.fitted)[included,1]
     @test Array(mixed.covariance)[:,:,2] ≈ Array(second.covariance)[:,:,1]
+
+    if to_backend === identity
+        @testset "trial-only design dispatch" begin
+            OE = OptimalEstimationRetrievals
+            trials = Tuple{Vector{OE.BatchFitStatus},Vector{Bool}}[]
+            masked = MaskedTrialDesign(log_design!,Ref(0),trials)
+            fit = solve_batch(masked,inputs...;affine_offset=true,initial,max_iter=1)
+            @test isequal(fit,mixed)
+            @test first(trials) == ([OE.BatchActive,OE.BatchActive,OE.BatchInvalidModel],falses(3))
+            @test any(trials[2:end]) do (status,accepted)
+                status[1] == OE.BatchActive && !accepted[1] &&
+                    status[2] == OE.BatchActive && accepted[2] &&
+                    status[3] == OE.BatchInvalidModel && !accepted[3]
+            end
+            # Initial design, two step probes, restored design and two posterior probes.
+            @test masked.full_calls[] == 6
+        end
+    end
 
     # A large differencing step puts the minus probe outside the retained domain.
     calls[] = 0

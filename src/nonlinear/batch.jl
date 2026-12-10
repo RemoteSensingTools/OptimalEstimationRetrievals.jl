@@ -291,6 +291,19 @@ function _batch_projection!(y, factor, projection, trial)
     return nothing
 end
 
+# Settled soundings already have their own fitted spectrum and accepted design.
+function _batch_project_trial!(b, status, accepted, factor, projection)
+    @inbounds if status[b] === BatchActive && !accepted[b]
+        _batch_factor!(b, factor...)
+        _batch_project!(b, projection...)
+    end
+    return nothing
+end
+
+function _batch_projection!(y, factor, projection, trial::NamedTuple{(:status, :accepted)})
+    return _batch_each!(_batch_project_trial!, y, trial.status, trial.accepted, factor, projection)
+end
+
 @inline _usable(y, σ) = isfinite(y) && isfinite(σ) && σ > zero(σ)
 
 @inline function _batch_probe_step(x, lower, upper, step, relstep, refined)
@@ -844,6 +857,18 @@ function _batch_posterior!(b, status, outcome, R, scales, invR, cov, ak, priorσ
 end
 
 """
+    OptimalEstimationRetrievals.batch_trial_design!(design!, D, θ, trial)
+
+Evaluate the design for a line-search trial. The default calls `design!(D, θ)`.
+Specialize on the callback type to evaluate only soundings with
+`trial.status[b] == BatchActive && !trial.accepted[b]`. Both flags are read-only
+arrays on the measurement backend. Inactive or already accepted columns of
+`D` may retain stale values. The initial design, finite differences and
+posterior still use the full design or analytic Jacobian callback.
+"""
+batch_trial_design!(design!,D,θ,trial) = design!(D,θ)
+
+"""
     solve_batch(design!, y, noise, linear_prior, linear_sigma, nonlinear_prior,
                 nonlinear_sigma; initial=nonlinear_prior, max_iter=12,
                 tol=1e-5, relstep=cbrt(eps(eltype(y))),
@@ -856,10 +881,12 @@ Fit independent separable models `y ≈ design(θ)*c` with diagonal Gaussian
 noise and Gaussian priors. Each matrix has one column per sounding. The model callback
 fills `D[channel,coefficient,sounding]` via `design!(D, θ)`. It must accept
 arbitrary batch sizes, evaluate the whole batch on the selected backend, and
-support finite differences in the nonlinear coordinates. Optional nonlinear
-lower and upper bounds are state-by-sounding matrices. Differences are clipped
-to these bounds, becoming one-sided at endpoints. Supply absolute finite-
-difference steps as a vector or state-by-sounding matrix with `steps`.
+support finite differences in the nonlinear coordinates. To skip completed
+soundings during line search, specialize `OptimalEstimationRetrievals.batch_trial_design!`.
+Optional nonlinear lower and upper bounds are state-by-sounding matrices.
+Differences are clipped to these bounds, becoming one-sided at endpoints.
+Supply absolute finite-difference steps as a vector or state-by-sounding
+matrix with `steps`.
 `line_search` is a [`BacktrackingSearch`](@ref), which backtracks uphill
 steps, or a [`FullStepSearch`](@ref), which accepts the first finite proposal;
 `stopping` is a [`ResolutionStopping`](@ref) (the default) or a
@@ -1086,8 +1113,9 @@ function solve_batch(design!, y::AbstractMatrix{T}, noise::AbstractMatrix{T},
             @. θplus = clamp(θ + step*proposal,lo,hi)
             # The probe workspace holds trials after the Jacobian is assembled.
             # Each accepted sounding updates its own base design for the next pass.
-            design!(Dplus,θplus)
-            project!(Dplus,θplus,candidatefit,candidatecost,(; status, accepted))
+            trial = (; status, accepted)
+            batch_trial_design!(design!,Dplus,θplus,trial)
+            project!(Dplus,θplus,candidatefit,candidatecost,trial)
             _batch_each!(_batch_accept!, y, state, fitted, cost, D, status, iterations,
                          accepted, delta, θplus, linear, candidatefit, candidatecost, Dplus,
                          outcome, J, noise, y, priorσ, iteration, T(tol), search, stopping,
